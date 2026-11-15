@@ -20,6 +20,7 @@ from src.models.solicitud_acceso import SolicitudAcceso
 from src.models.respuesta_sistema import RespuestaSistema
 from src.services.servicio_red import ServicioRedAcceso
 from src.controllers.controlador_acceso import ControladorAccesoMovil
+from src.views.vista_movil import VistaAplicacionMovil
 from mock_server.servidor_simulado import ManejadorHTTP, NODO_SIMULADO
 
 
@@ -136,6 +137,51 @@ class PruebasSubsistemaMovilEquipo4(unittest.TestCase):
         self.assertEqual(
             respuesta.obtener_wireframe_asociado(),
             "10_system_error_result.png",
+        )
+
+    def test_05_integracion_vista_controlador_poo(self) -> None:
+        """Verifica que VistaAplicacionMovil coordine eventos con ControladorAccesoMovil y retorne al estado estable."""
+        servicio = ServicioRedAcceso(modo_simulacion=True)
+        controlador = ControladorAccesoMovil(servicio)
+        vista = VistaAplicacionMovil(controlador=controlador)
+
+        self.assertIs(vista.obtener_controlador(), controlador)
+
+        # Seleccionar Puerta Interior, avanzar a roles, elegir admin y enviar solicitud
+        vista._evento_cambiar_puerta(SolicitudAcceso.PUERTA_INTERIOR)
+        self.assertEqual(
+            controlador.obtener_puerta_seleccionada(),
+            SolicitudAcceso.PUERTA_INTERIOR,
+        )
+
+        vista._evento_avanzar_a_roles()
+        self.assertEqual(
+            controlador.obtener_estado_vista(),
+            ControladorAccesoMovil.ESTADO_SELECCION_ROL,
+        )
+
+        vista._evento_seleccionar_rol("admin")
+        self.assertEqual(
+            controlador.obtener_wireframe_actual(),
+            "06_admin_login.png",
+        )
+
+        vista._autocompletar_demo("9001", "0000")
+        vista._evento_enviar_solicitud()
+        self.assertEqual(
+            controlador.obtener_wireframe_actual(),
+            "07_access_granted_result.png",
+        )
+
+        # Regresar manualmente al estado estable y cancelar el temporizador en curso
+        vista._evento_regresar_inicio()
+        self.assertEqual(
+            controlador.obtener_sesion_actual().obtener_identificador(),
+            "",
+        )
+        self.assertEqual(
+            controlador.obtener_wireframe_actual(),
+            "02_presence_detected.png",
         )
 
 

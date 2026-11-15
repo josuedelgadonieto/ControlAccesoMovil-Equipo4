@@ -63,8 +63,12 @@ class VistaAplicacionMovil:
         self._page.title = "Control de Acceso Móvil - Equipo 4"
         self._page.bgcolor = self.COLOR_DARK_BG
         self._page.padding = 0
-        self._page.window_width = 430
-        self._page.window_height = 840
+        if hasattr(self._page, "window") and self._page.window is not None:
+            self._page.window.width = 430
+            self._page.window.height = 840
+        else:
+            self._page.window_width = 430
+            self._page.window_height = 840
         self._page.scroll = "auto"
 
         self._controlador.verificar_sensor_pir()
@@ -786,7 +790,10 @@ class VistaAplicacionMovil:
         self._valor_clave_temp = ""
         self._mensaje_validacion_local = ""
         self._controlador.regresar_estado_estable()
-        self.actualizar_interfaz()
+        try:
+            self.actualizar_interfaz()
+        except Exception:
+            pass
 
     def _alternar_panel_simulacion(self, _e=None) -> None:
         self._mostrar_panel_simulacion = not self._mostrar_panel_simulacion
