@@ -1,0 +1,89 @@
+@startuml 03_diagrama_secuencia
+autonumber
+skinparam responseMessageBelowArrow true
+
+actor "Usuario Móvil" as Usuario
+participant "vista :\nVistaAplicacionMovil" as Vista
+participant "controlador :\nControladorAccesoMovil" as Controlador
+participant "sesion :\nUsuarioSesion" as Sesion
+participant "solicitud :\nSolicitudAcceso" as Solicitud
+participant "servicioRed :\nServicioRedAcceso" as Red
+participant "Nodo Central /\nServidor REST" as Servidor
+participant "respuesta :\nRespuestaSistema" as Respuesta
+
+== 1. Selección de Puerta y Habilitación por Sensor PIR ==
+Usuario -> Vista : Selecciona puerta (PUERTA_EXTERIOR o PUERTA_INTERIOR)
+Vista -> Controlador : seleccionar_puerta(puerta)
+Controlador -> Controlador : verificar_sensor_pir()
+Controlador -> Red : consultar_presencia_pir(puerta)
+Red -> Servidor : GET /api/v1/pir/{puerta}
+
+alt Presencia PIR Detectada (pir_activo == True)
+    Servidor --> Red : 200 OK {"presencia_detectada": true}
+    Red --> Controlador : (True, False)
+    Controlador --> Vista : Estado = PRESENCIA_DETECTADA (02_presence_detected.png)
+    Vista --> Usuario : Habilita botón "Continuar a Selección de Rol"
+else Sin Presencia PIR (pir_activo == False)
+    Servidor --> Red : 200 OK {"presencia_detectada": false}
+    Red --> Controlador : (False, False)
+    Controlador --> Vista : Estado = STANDBY_PIR (01_presence_standby.png)
+    Vista --> Usuario : Muestra "Detectando presencia..." y bloquea envío
+end
+
+== 2. Selección de Rol y Captura de Credenciales ==
+Usuario -> Vista : Presiona "Continuar" y elige Rol (general / technical / admin)
+Vista -> Controlador : avanzar_a_seleccion_rol()
+Vista -> Controlador : seleccionar_rol_usuario(rol)
+Controlador -> Sesion : establecer_rol(rol)
+Controlador --> Vista : Estado = LOGIN (04 / 05 / 06)
+
+Usuario -> Vista : Ingresa Identificador y Contraseña, presiona "Validar"
+Vista -> Controlador : procesar_solicitud_acceso(identificador, clave)
+
+== 3. Empaquetado POO y Solicitud en Red Local ==
+Controlador -> Controlador : verificar_sensor_pir()
+Controlador -> Sesion : establecer_identificador(identificador)
+Controlador -> Sesion : establecer_clave(clave)
+Controlador -> Sesion : validar_formato_credenciales()
+Sesion --> Controlador : True
+
+create Solicitud
+Controlador -> Solicitud : <<create>>(sesion, puerta_destino)
+Controlador -> Red : enviar_solicitud_acceso(solicitud)
+Red -> Solicitud : serializar_json()
+Solicitud --> Red : payload JSON
+
+Red -> Servidor : POST /api/v1/acceso (payload JSON)
+
+alt Caso 1: Acceso Autorizado por el Servidor
+    Servidor --> Red : 200 OK {"codigo_resultado": "autorizado", "autorizado": true, ...}
+    create Respuesta
+    Red -> Respuesta : desde_json(datos)
+    Red --> Controlador : respuesta (AUTORIZADO)
+    Controlador --> Vista : Estado = RESULTADO (07_access_granted_result.png)
+    Vista --> Usuario : Muestra "[OK] ACCESO CONCEDIDO"
+else Caso 2: Acceso Rechazado (Sin Permiso o Usuario No Reconocido)
+    Servidor --> Red : 200 OK {"codigo_resultado": "sin_permiso" | "no_reconocido", "autorizado": false, ...}
+    create Respuesta
+    Red -> Respuesta : desde_json(datos)
+    Red --> Controlador : respuesta (SIN_PERMISO / NO_RECONOCIDO)
+    Controlador --> Vista : Estado = RESULTADO (08 / 09)
+    Vista --> Usuario : Muestra "[X] ACCESO DENEGADO"
+else Caso 3: Error de Comunicación o Timeout en Red Local
+    Servidor -x Red : Timeout / ConnectionError
+    create Respuesta
+    Red -> Respuesta : crear_error_red(puerta, detalle_error)
+    Red --> Controlador : respuesta (ERROR_SISTEMA)
+    Controlador --> Vista : Estado = RESULTADO (10_system_error_result.png)
+    Vista --> Usuario : Muestra "[!] ERROR DEL SISTEMA - Intente más tarde"
+end
+
+== 4. Retorno Automático al Estado Estable ==
+Vista -> Vista : Inicia temporizador (3.5 segundos)
+Vista -> Controlador : regresar_estado_estable()
+Controlador -> Sesion : limpiar_credenciales()
+Controlador -> Controlador : verificar_sensor_pir()
+Controlador --> Vista : Estado = STANDBY_PIR / PRESENCIA_DETECTADA
+Vista --> Usuario : Pantalla inicial limpia y lista para nueva operación
+
+@enduml

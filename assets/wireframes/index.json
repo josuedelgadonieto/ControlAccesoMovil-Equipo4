@@ -1,0 +1,52 @@
+[
+  {
+    "screen": "Presence standby",
+    "file": "01_presence_standby.png",
+    "status": "saved"
+  },
+  {
+    "screen": "Presence detected",
+    "file": "02_presence_detected.png",
+    "status": "saved"
+  },
+  {
+    "screen": "Role selection",
+    "file": "03_role_selection.png",
+    "status": "saved"
+  },
+  {
+    "screen": "General user login",
+    "file": "04_general_user_login.png",
+    "status": "saved"
+  },
+  {
+    "screen": "Technical service login",
+    "file": "05_technical_service_login.png",
+    "status": "saved"
+  },
+  {
+    "screen": "Administrator login",
+    "file": "06_admin_login.png",
+    "status": "saved"
+  },
+  {
+    "screen": "Result – access granted",
+    "file": "07_access_granted_result.png",
+    "status": "saved"
+  },
+  {
+    "screen": "Result – no permission",
+    "file": "08_no_permission_result.png",
+    "status": "saved"
+  },
+  {
+    "screen": "Result – unrecognized",
+    "file": "09_unrecognized_result.png",
+    "status": "saved"
+  },
+  {
+    "screen": "Result – system error",
+    "file": "10_system_error_result.png",
+    "status": "saved"
+  }
+]

@@ -1,0 +1,38 @@
+@startuml 01_casos_de_uso
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle stickman
+
+actor "Usuario Móvil\n(General / Técnico / Admin)" as Usuario
+actor "Servidor Central /\nNodo de Puertas (REST)" as Servidor <<Sistema Externo>>
+actor "Sensor PIR\n(Puerta Exterior / Interior)" as PIR <<Hardware Remoto>>
+
+rectangle "Paquete 04 - Aplicación Móvil de Control de Acceso" {
+    usecase "UC-01: Seleccionar Puerta\n(Exterior o Interior)" as UC01
+    usecase "UC-02: Verificar Presencia PIR\nde la Puerta Seleccionada" as UC02
+    usecase "UC-03: Seleccionar Rol\nde Usuario" as UC03
+    usecase "UC-04: Ingresar Credenciales\n(Identificador y Contraseña)" as UC04
+    usecase "UC-05: Solicitar Acceso\npor Red Local" as UC05
+    usecase "UC-06: Visualizar Resultado\n(Autorizado / Sin Permiso /\nNo Reconocido / Error)" as UC06
+    usecase "UC-07: Manejar Error de\nComunicación en Red" as UC07
+    usecase "UC-08: Retornar Automáticamente\nal Estado Estable" as UC08
+}
+
+Usuario --> UC01
+Usuario --> UC03
+Usuario --> UC04
+Usuario --> UC05
+
+UC01 ..> UC02 : <<include>>
+UC05 ..> UC02 : <<include>>
+UC05 ..> UC04 : <<include>>
+UC05 ..> UC06 : <<include>>
+UC06 ..> UC08 : <<include>>
+UC07 .up.> UC05 : <<extend>>\n[Fallo de red o timeout]
+UC07 ..> UC08 : <<include>>
+
+UC02 --> Servidor : GET /api/v1/pir/{puerta}
+Servidor --> PIR : Lee estado físico
+UC05 --> Servidor : POST /api/v1/acceso (JSON)
+
+@enduml
