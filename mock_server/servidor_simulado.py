@@ -24,6 +24,32 @@ class NodoCentralSimulado:
             "PUERTA_INTERIOR": True,
         }
         self._usuarios: dict[tuple[str, str], dict] = {
+            # Usuarios oficiales de scripts_db/db_squema.sql (ControlAccesoLocal)
+            ("1111", "123123"): {
+                "nombre": "Usuario General Prueba",
+                "rol": "general",
+                "activo": True,
+                "puertas": ["PUERTA_EXTERIOR"],
+            },
+            ("1112", "112233"): {
+                "nombre": "Administrador Prueba",
+                "rol": "admin",
+                "activo": True,
+                "puertas": ["PUERTA_EXTERIOR", "PUERTA_INTERIOR"],
+            },
+            ("1113", "332211"): {
+                "nombre": "Servicio Técnico Prueba",
+                "rol": "technical",
+                "activo": True,
+                "puertas": ["PUERTA_EXTERIOR", "PUERTA_INTERIOR"],
+            },
+            ("1121", "321321"): {
+                "nombre": "Usuario Sin Permisos",
+                "rol": "general",
+                "activo": True,
+                "puertas": [],
+            },
+            # Usuarios cortos de demostración rápida Equipo 4
             ("1001", "1234"): {
                 "nombre": "Usuario General 1001",
                 "rol": "general",

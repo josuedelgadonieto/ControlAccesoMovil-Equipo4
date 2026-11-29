@@ -16,11 +16,14 @@ Subsistema correspondiente al **Equipo 4 (Aplicación móvil y modelado UML)** d
 | **Manejo de Errores y Estado Estable** | **5 pts** | Si el servidor no responde o vence el timeout (`2.0s`), `ServicioRedAcceso` captura la excepción sin colapsar, muestra `10_system_error_result.png` (`[!] ERROR DEL SISTEMA`) y tras **3.5 segundos** ejecuta `regresar_estado_estable()`. |
 
 ### 2. Modelado UML (`04 - Aplicación móvil y UML`) (25 puntos)
-En la carpeta [`uml/`](./uml/) se incluyen los 4 modelos en PlantUML (`.puml`), Mermaid y la guía paso a paso para Enterprise Architect ([`uml/guia_enterprise_architect.md`](./uml/guia_enterprise_architect.md)):
+En la carpeta [`uml/`](./uml/) se incluyen los 4 modelos en PlantUML (`.puml`), el archivo XMI 2.1 importable directamente en Enterprise Architect y la guía paso a paso ([`uml/guia_enterprise_architect.md`](./uml/guia_enterprise_architect.md)):
 1. **Diagrama UML de Casos de Uso (`5 pts`):** [`uml/01_casos_de_uso.puml`](./uml/01_casos_de_uso.puml)
 2. **Diagrama UML de Clases (`10 pts`):** [`uml/02_diagrama_clases.puml`](./uml/02_diagrama_clases.puml) — coincide 1 a 1 con las 6 clases POO implementadas en `src/`.
 3. **Diagrama UML de Secuencia (`5 pts`):** [`uml/03_diagrama_secuencia.puml`](./uml/03_diagrama_secuencia.puml)
 4. **Diagrama UML de Actividad (`5 pts`):** [`uml/04_diagrama_actividad.puml`](./uml/04_diagrama_actividad.puml)
+5. **Paquete XMI 2.1 para Enterprise Architect:** [`uml/05_paquete_equipo4_ea_xmi.xml`](./uml/05_paquete_equipo4_ea_xmi.xml) (`Import Package from XMI...`).
+
+> 📄 **Coordinación con los demás equipos:** Consulta [`docs/contrato_integracion_equipos.md`](./docs/contrato_integracion_equipos.md) para los endpoints JSON (`GET /api/v1/pir/{puerta}` y `POST /api/v1/acceso`), migración SQL y unión de paquetes UML.
 
 ---
 
@@ -85,7 +88,9 @@ python mock_server/servidor_simulado.py
 python tests/test_poo_flujo.py -v
 ```
 
-### 5. Compilar el instalador Android (`.apk`)
+### 5. Compilar o descargar el instalador Android (`.apk`)
+* **En la nube (sin instalar Android Studio ni Flutter):** Cada `git push` a `main` ejecuta el flujo [`.github/workflows/build-apk.yml`](./.github/workflows/build-apk.yml) en **GitHub Actions** y genera el artefacto descargable `ControlAccesoMovil-Equipo4-APK` con permiso `usesCleartextTraffic` habilitado para red local Wi-Fi.
+* **De forma local (con Flutter 3.27.4+ y Android SDK):**
 ```bash
 flet build apk
 ```

@@ -42,11 +42,17 @@ class VistaAplicacionMovil:
     COLOR_TEXT_MUTED: str = "#b0b8c0"
 
     TIEMPO_RETORNO_SEGUNDOS: float = 3.5
+    INTERVALO_SONDEO_PIR_SEGUNDOS: float = 1.5
+    TIEMPO_INACTIVIDAD_CAPTURA_SEGUNDOS: float = 20.0
 
     def __init__(self, controlador: ControladorAccesoMovil) -> None:
         self._controlador: ControladorAccesoMovil = controlador
         self._page: Optional["ft.Page"] = None
         self._timer_retorno: Optional[threading.Timer] = None
+        self._timer_pir: Optional[threading.Timer] = None
+        self._timer_inactividad: Optional[threading.Timer] = None
+        self._sondeo_pir_activo: bool = True
+        self._validando_solicitud: bool = False
         self._mostrar_panel_simulacion: bool = False
         self._mostrar_preview_wireframe: bool = False
         self._mensaje_validacion_local: str = ""
@@ -70,6 +76,7 @@ class VistaAplicacionMovil:
             self._page.window_width = 430
             self._page.window_height = 840
         self._page.scroll = "auto"
+        self._page.on_disconnect = lambda _: self.detener_temporizadores()
 
         self._controlador.verificar_sensor_pir()
         self.actualizar_interfaz()
@@ -86,12 +93,20 @@ class VistaAplicacionMovil:
             ControladorAccesoMovil.ESTADO_STANDBY_PIR,
             ControladorAccesoMovil.ESTADO_PRESENCIA_DETECTADA,
         ):
+            self._cancelar_timer_inactividad()
+            self._programar_sondeo_pir()
             contenido_principal = self._construir_pantalla_presencia()
         elif estado == ControladorAccesoMovil.ESTADO_SELECCION_ROL:
+            self._cancelar_timer_pir()
+            self._programar_timeout_inactividad()
             contenido_principal = self._construir_pantalla_seleccion_rol()
         elif estado == ControladorAccesoMovil.ESTADO_LOGIN:
+            self._cancelar_timer_pir()
+            self._programar_timeout_inactividad()
             contenido_principal = self._construir_pantalla_login()
         elif estado == ControladorAccesoMovil.ESTADO_RESULTADO:
+            self._cancelar_timer_pir()
+            self._cancelar_timer_inactividad()
             contenido_principal = self._construir_pantalla_resultado()
         else:
             contenido_principal = self._construir_pantalla_presencia()
@@ -297,6 +312,20 @@ class VistaAplicacionMovil:
                             ),
                         ],
                     ),
+                    ft.Row(
+                        alignment="spaceBetween",
+                        controls=[
+                            ft.Text(
+                                f"Sondeo automático PIR ({self.INTERVALO_SONDEO_PIR_SEGUNDOS}s):",
+                                size=12,
+                                color=self.COLOR_TEXT_LIGHT,
+                            ),
+                            ft.Switch(
+                                value=self._sondeo_pir_activo,
+                                on_change=self._evento_cambiar_sondeo_pir,
+                            ),
+                        ],
+                    ),
                     campo_url,
                     ft.Text(
                         "Simular Sensor PIR por Puerta:",
@@ -327,10 +356,9 @@ class VistaAplicacionMovil:
                     ),
                     selector_escenario,
                     ft.Text(
-                        "Credenciales de prueba en servidor: "
-                        "General (1001 / 1234, solo Exterior) | "
-                        "Técnico (2001 / 5678, ambas) | "
-                        "Admin (9001 / 0000, ambas)",
+                        "Usuarios SQL oficiales: General (1111/123123, solo Exterior) | "
+                        "Técnico (1113/332211, ambas) | Admin (1112/112233, ambas) | "
+                        "Sin permiso (1121/321321) • Demo: 1001/1234, 2001/5678, 9001/0000",
                         size=11,
                         color=self.COLOR_LIGHT_BOX,
                     ),
@@ -542,18 +570,23 @@ class VistaAplicacionMovil:
             ft.Row(
                 alignment="center",
                 spacing=6,
+                wrap=True,
                 controls=[
                     ft.OutlinedButton(
-                        text="Demo 1001",
-                        on_click=lambda _: self._autocompletar_demo("1001", "1234"),
+                        text="SQL 1111",
+                        on_click=lambda _: self._autocompletar_demo("1111", "123123"),
                     ),
                     ft.OutlinedButton(
-                        text="Demo 2001",
-                        on_click=lambda _: self._autocompletar_demo("2001", "5678"),
+                        text="SQL 1113",
+                        on_click=lambda _: self._autocompletar_demo("1113", "332211"),
                     ),
                     ft.OutlinedButton(
-                        text="Demo 9001",
-                        on_click=lambda _: self._autocompletar_demo("9001", "0000"),
+                        text="SQL 1112",
+                        on_click=lambda _: self._autocompletar_demo("1112", "112233"),
+                    ),
+                    ft.OutlinedButton(
+                        text="SinPerm 1121",
+                        on_click=lambda _: self._autocompletar_demo("1121", "321321"),
                     ),
                 ],
             ),
@@ -569,22 +602,40 @@ class VistaAplicacionMovil:
                 )
             )
 
+        if self._validando_solicitud:
+            controles_login.append(
+                ft.Row(
+                    alignment="center",
+                    spacing=8,
+                    controls=[
+                        ft.ProgressRing(width=18, height=18, stroke_width=2),
+                        ft.Text(
+                            "Consultando nodo central en red local...",
+                            size=12,
+                            color=self.COLOR_TEXT_LIGHT,
+                        ),
+                    ],
+                )
+            )
+
+        boton_habilitado = pir_activo and not self._validando_solicitud
         controles_login.append(
             ft.Row(
                 alignment="center",
                 spacing=12,
                 controls=[
                     ft.ElevatedButton(
-                        text="Validar",
-                        bgcolor=self.COLOR_SUCCESS if pir_activo else "#555555",
+                        text="Validando..." if self._validando_solicitud else "Validar",
+                        bgcolor=self.COLOR_SUCCESS if boton_habilitado else "#555555",
                         color=self.COLOR_TEXT_LIGHT,
-                        disabled=not pir_activo,
+                        disabled=not boton_habilitado,
                         on_click=self._evento_enviar_solicitud,
                     ),
                     ft.ElevatedButton(
                         text="Cancelar",
                         bgcolor="#7f8c8d",
                         color=self.COLOR_TEXT_LIGHT,
+                        disabled=self._validando_solicitud,
                         on_click=self._evento_cancelar_login,
                     ),
                 ],
@@ -685,16 +736,8 @@ class VistaAplicacionMovil:
 
     def _construir_tarjeta_trazabilidad_wireframe(self) -> "ft.Control":
         wireframe_actual = self._controlador.obtener_wireframe_actual()
-        ruta_wf = os.path.abspath(
-            os.path.join(
-                os.path.dirname(__file__),
-                "..",
-                "..",
-                "assets",
-                "wireframes",
-                wireframe_actual,
-            )
-        )
+        # Ruta relativa a assets_dir="assets" compatible con Escritorio, Web y Android APK
+        ruta_asset_relativa = f"wireframes/{wireframe_actual}"
 
         controles_wf = [
             ft.Row(
@@ -714,10 +757,10 @@ class VistaAplicacionMovil:
             )
         ]
 
-        if self._mostrar_preview_wireframe and os.path.exists(ruta_wf):
+        if self._mostrar_preview_wireframe:
             controles_wf.append(
                 ft.Image(
-                    src=ruta_wf,
+                    src=ruta_asset_relativa,
                     width=340,
                     fit=ft.ImageFit.CONTAIN if hasattr(ft, "ImageFit") else None,
                 )
@@ -768,13 +811,76 @@ class VistaAplicacionMovil:
         )
 
     # =========================================================================
-    # MANEJADORES DE EVENTOS Y TEMPORIZADOR DE ESTADO ESTABLE
+    # MANEJADORES DE EVENTOS Y TEMPORIZADORES (ESTADO ESTABLE, PIR E INACTIVIDAD)
     # =========================================================================
+
+    def detener_temporizadores(self) -> None:
+        """Cancela de forma segura todos los temporizadores activos de la vista."""
+        self._cancelar_timer_retorno()
+        self._cancelar_timer_pir()
+        self._cancelar_timer_inactividad()
 
     def _cancelar_timer_retorno(self) -> None:
         if self._timer_retorno is not None:
             self._timer_retorno.cancel()
             self._timer_retorno = None
+
+    def _cancelar_timer_pir(self) -> None:
+        if self._timer_pir is not None:
+            self._timer_pir.cancel()
+            self._timer_pir = None
+
+    def _cancelar_timer_inactividad(self) -> None:
+        if self._timer_inactividad is not None:
+            self._timer_inactividad.cancel()
+            self._timer_inactividad = None
+
+    def _programar_sondeo_pir(self) -> None:
+        """Consulta periódicamente el sensor PIR mientras la app espera en Standby (RNF-04)."""
+        self._cancelar_timer_pir()
+        if not self._sondeo_pir_activo or self._page is None:
+            return
+        self._timer_pir = threading.Timer(
+            self.INTERVALO_SONDEO_PIR_SEGUNDOS,
+            self._ejecutar_sondeo_pir_periodico,
+        )
+        self._timer_pir.daemon = True
+        self._timer_pir.start()
+
+    def _ejecutar_sondeo_pir_periodico(self) -> None:
+        if self._page is None or not self._sondeo_pir_activo:
+            return
+        estado = self._controlador.obtener_estado_vista()
+        if estado not in (
+            ControladorAccesoMovil.ESTADO_STANDBY_PIR,
+            ControladorAccesoMovil.ESTADO_PRESENCIA_DETECTADA,
+        ):
+            return
+
+        presencia_previa = self._controlador.esta_presencia_detectada()
+        error_previo = self._controlador.hay_error_pir_red()
+        presencia_nueva = self._controlador.verificar_sensor_pir()
+        error_nuevo = self._controlador.hay_error_pir_red()
+
+        try:
+            if presencia_previa != presencia_nueva or error_previo != error_nuevo:
+                self.actualizar_interfaz()
+            else:
+                self._programar_sondeo_pir()
+        except Exception:
+            pass
+
+    def _programar_timeout_inactividad(self) -> None:
+        """Regresa al estado estable si la captura queda incompleta sin actividad (RF-05)."""
+        self._cancelar_timer_inactividad()
+        if self._page is None or self._validando_solicitud:
+            return
+        self._timer_inactividad = threading.Timer(
+            self.TIEMPO_INACTIVIDAD_CAPTURA_SEGUNDOS,
+            self._ejecutar_retorno_automatico,
+        )
+        self._timer_inactividad.daemon = True
+        self._timer_inactividad.start()
 
     def _programar_retorno_estado_estable(self) -> None:
         self._cancelar_timer_retorno()
@@ -789,6 +895,7 @@ class VistaAplicacionMovil:
         self._valor_id_temp = ""
         self._valor_clave_temp = ""
         self._mensaje_validacion_local = ""
+        self._validando_solicitud = False
         self._controlador.regresar_estado_estable()
         try:
             self.actualizar_interfaz()
@@ -820,6 +927,12 @@ class VistaAplicacionMovil:
         self._controlador.verificar_sensor_pir()
         self.actualizar_interfaz()
 
+    def _evento_cambiar_sondeo_pir(self, e) -> None:
+        self._sondeo_pir_activo = bool(e.control.value)
+        if not self._sondeo_pir_activo:
+            self._cancelar_timer_pir()
+        self.actualizar_interfaz()
+
     def _evento_toggle_pir_simulado(self, puerta: str) -> None:
         servicio = self._controlador.obtener_servicio_red()
         estado_actual = servicio.obtener_pir_simulado(puerta)
@@ -849,9 +962,11 @@ class VistaAplicacionMovil:
 
     def _actualizar_id_temp(self, e) -> None:
         self._valor_id_temp = str(e.control.value or "")
+        self._programar_timeout_inactividad()
 
     def _actualizar_clave_temp(self, e) -> None:
         self._valor_clave_temp = str(e.control.value or "")
+        self._programar_timeout_inactividad()
 
     def _autocompletar_demo(self, identificador: str, clave: str) -> None:
         self._valor_id_temp = identificador
@@ -860,6 +975,9 @@ class VistaAplicacionMovil:
         self.actualizar_interfaz()
 
     def _evento_enviar_solicitud(self, _e=None) -> None:
+        if self._validando_solicitud or self._controlador.esta_operacion_en_curso():
+            return
+
         identificador = self._valor_id_temp.strip()
         clave = self._valor_clave_temp.strip()
 
@@ -868,8 +986,16 @@ class VistaAplicacionMovil:
             self.actualizar_interfaz()
             return
 
+        self._cancelar_timer_inactividad()
         self._mensaje_validacion_local = ""
-        self._controlador.procesar_solicitud_acceso(identificador, clave)
+        self._validando_solicitud = True
+        self.actualizar_interfaz()
+
+        try:
+            self._controlador.procesar_solicitud_acceso(identificador, clave)
+        finally:
+            self._validando_solicitud = False
+
         self.actualizar_interfaz()
         self._programar_retorno_estado_estable()
 
@@ -881,10 +1007,11 @@ class VistaAplicacionMovil:
         self.actualizar_interfaz()
 
     def _evento_regresar_inicio(self) -> None:
-        self._cancelar_timer_retorno()
+        self.detener_temporizadores()
         self._valor_id_temp = ""
         self._valor_clave_temp = ""
         self._mensaje_validacion_local = ""
+        self._validando_solicitud = False
         self._controlador.regresar_estado_estable()
         self.actualizar_interfaz()
 

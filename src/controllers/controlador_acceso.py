@@ -41,6 +41,7 @@ class ControladorAccesoMovil:
         self._estado_vista_actual: str = self.ESTADO_STANDBY_PIR
         self._ultima_respuesta: Optional[RespuestaSistema] = None
         self._historial_intentos: list[RespuestaSistema] = []
+        self._operacion_en_curso: bool = False
         self.verificar_sensor_pir()
 
     def obtener_sesion_actual(self) -> UsuarioSesion:
@@ -70,6 +71,10 @@ class ControladorAccesoMovil:
     def hay_error_pir_red(self) -> bool:
         """Indica si hubo un error de red al consultar el sensor PIR."""
         return self._error_pir_red
+
+    def esta_operacion_en_curso(self) -> bool:
+        """Indica si ya existe una validación activa en curso (RNF-10)."""
+        return self._operacion_en_curso
 
     def obtener_estado_vista(self) -> str:
         """Retorna el identificador del estado visual actual."""
@@ -155,45 +160,55 @@ class ControladorAccesoMovil:
     ) -> RespuestaSistema:
         """Empaqueta los datos en una SolicitudAcceso y la envía mediante ServicioRedAcceso.
 
-        Verifica primero que el sensor PIR siga detectando presencia en la puerta.
+        Verifica primero exclusión mutua (RNF-10) y que el sensor PIR siga activo.
         """
-        if not self.verificar_sensor_pir():
-            if self._error_pir_red:
-                respuesta_error = RespuestaSistema.crear_error_red(
-                    puerta=self._puerta_seleccionada,
-                    detalle_error="No se pudo verificar el sensor PIR en la red local",
-                )
-            else:
-                respuesta_error = RespuestaSistema(
-                    codigo_resultado=RespuestaSistema.SIN_PERMISO,
-                    autorizado=False,
-                    mensaje="Sensor PIR sin presencia activa.\nAcérquese a la puerta solicitada.",
-                    puerta=self._puerta_seleccionada,
-                )
-            self._registrar_resultado_y_cambiar_estado(respuesta_error)
-            return respuesta_error
-
-        self._sesion_actual.establecer_identificador(identificador)
-        self._sesion_actual.establecer_clave(clave)
-
-        if not self._sesion_actual.validar_formato_credenciales():
-            respuesta_invalida = RespuestaSistema(
-                codigo_resultado=RespuestaSistema.NO_RECONOCIDO,
-                autorizado=False,
-                mensaje="Formato inválido: Ingrese ID y clave de 4 a 6 caracteres",
+        if self._operacion_en_curso:
+            return RespuestaSistema.crear_error_red(
                 puerta=self._puerta_seleccionada,
+                detalle_error="Ya hay una solicitud de acceso en proceso",
             )
-            self._registrar_resultado_y_cambiar_estado(respuesta_invalida)
-            return respuesta_invalida
 
-        solicitud = SolicitudAcceso(
-            usuario=self._sesion_actual,
-            puerta_destino=self._puerta_seleccionada,
-            metodo_captura="app_movil",
-        )
-        respuesta = self._servicio_red.enviar_solicitud_acceso(solicitud)
-        self._registrar_resultado_y_cambiar_estado(respuesta)
-        return respuesta
+        self._operacion_en_curso = True
+        try:
+            if not self.verificar_sensor_pir():
+                if self._error_pir_red:
+                    respuesta_error = RespuestaSistema.crear_error_red(
+                        puerta=self._puerta_seleccionada,
+                        detalle_error="No se pudo verificar el sensor PIR en la red local",
+                    )
+                else:
+                    respuesta_error = RespuestaSistema(
+                        codigo_resultado=RespuestaSistema.SIN_PERMISO,
+                        autorizado=False,
+                        mensaje="Sensor PIR sin presencia activa.\nAcérquese a la puerta solicitada.",
+                        puerta=self._puerta_seleccionada,
+                    )
+                self._registrar_resultado_y_cambiar_estado(respuesta_error)
+                return respuesta_error
+
+            self._sesion_actual.establecer_identificador(identificador)
+            self._sesion_actual.establecer_clave(clave)
+
+            if not self._sesion_actual.validar_formato_credenciales():
+                respuesta_invalida = RespuestaSistema(
+                    codigo_resultado=RespuestaSistema.NO_RECONOCIDO,
+                    autorizado=False,
+                    mensaje="Formato inválido: Ingrese ID y clave de 4 a 6 caracteres",
+                    puerta=self._puerta_seleccionada,
+                )
+                self._registrar_resultado_y_cambiar_estado(respuesta_invalida)
+                return respuesta_invalida
+
+            solicitud = SolicitudAcceso(
+                usuario=self._sesion_actual,
+                puerta_destino=self._puerta_seleccionada,
+                metodo_captura="app_movil",
+            )
+            respuesta = self._servicio_red.enviar_solicitud_acceso(solicitud)
+            self._registrar_resultado_y_cambiar_estado(respuesta)
+            return respuesta
+        finally:
+            self._operacion_en_curso = False
 
     def regresar_estado_estable(self) -> None:
         """Limpia credenciales y retorna la aplicación al estado inicial estable (RF-04 / RF-18)."""

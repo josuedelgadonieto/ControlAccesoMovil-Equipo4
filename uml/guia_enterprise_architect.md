@@ -14,6 +14,12 @@ En el navegador de proyectos (*Project Browser*) de Enterprise Architect, dentro
   * 📊 `03_DiagramaSecuencia_OperacionAcceso` (*Sequence Diagram*)
   * 📊 `04_DiagramaActividad_FlujoAcceso` (*Activity Diagram*)
 
+> **Importación automática en Enterprise Architect (XMI 2.1):**
+> Puedes importar directamente las 6 clases POO con todos sus atributos, métodos y paquetes usando el archivo `uml/05_paquete_equipo4_ea_xmi.xml`:
+> 1. En Enterprise Architect, haz clic derecho sobre el paquete raíz del proyecto.
+> 2. Selecciona **Import/Export (o Publish) -> Import Package from XMI...**
+> 3. Elige `uml/05_paquete_equipo4_ea_xmi.xml` y pulsa **Import**. Se creará automáticamente el paquete `04 - Aplicación móvil y UML` con todas las clases listas para arrastrar al diagrama.
+
 ---
 
 ## 2. Diagrama UML de Casos de Uso (`01_casos_de_uso.puml`)
@@ -121,45 +127,81 @@ classDiagram
     }
 
     class ServicioRedAcceso {
+        +dict~str,str~ ESCENARIOS_SIMULACION$
         -str _url_base
         -float _timeout_segundos
         -bool _modo_simulacion
+        -str _ruta_pir
+        -str _ruta_acceso
         -dict~str,bool~ _estado_pir_simulado
         -str _escenario_simulado
         +__init__(url_base: str, timeout_segundos: float, modo_simulacion: bool) None
         +configurar_conexion(url_base: str, timeout_segundos: float) None
+        +configurar_rutas_api(ruta_pir: str, ruta_acceso: str) None
         +obtener_url_base() str
+        +obtener_timeout_segundos() float
         +establecer_modo_simulacion(activo: bool) None
         +es_modo_simulacion() bool
         +configurar_pir_simulado(puerta: str, activo: bool) None
+        +obtener_pir_simulado(puerta: str) bool
+        +establecer_escenario_simulado(escenario: str) None
+        +obtener_escenario_simulado() str
         +consultar_presencia_pir(puerta: str) tuple~bool,bool~
         +enviar_solicitud_acceso(solicitud: SolicitudAcceso) RespuestaSistema
     }
 
     class ControladorAccesoMovil {
+        +dict~str,str~ WIREFRAMES_LOGIN_POR_ROL$
         -UsuarioSesion _sesion_actual
         -ServicioRedAcceso _servicio_red
         -str _puerta_seleccionada
         -bool _presencia_pir_detectada
+        -bool _error_pir_red
         -str _estado_vista_actual
         -RespuestaSistema _ultima_respuesta
         -list~RespuestaSistema~ _historial_intentos
+        -bool _operacion_en_curso
         +__init__(servicio_red: ServicioRedAcceso) None
+        +obtener_sesion_actual() UsuarioSesion
+        +obtener_servicio_red() ServicioRedAcceso
+        +obtener_puerta_seleccionada() str
         +seleccionar_puerta(puerta: str) bool
+        +esta_presencia_detectada() bool
+        +hay_error_pir_red() bool
+        +esta_operacion_en_curso() bool
+        +obtener_estado_vista() str
+        +obtener_wireframe_actual() str
+        +obtener_ultima_respuesta() RespuestaSistema
+        +obtener_historial_intentos() list~RespuestaSistema~
         +verificar_sensor_pir() bool
         +avanzar_a_seleccion_rol() bool
         +seleccionar_rol_usuario(rol: str) bool
+        +volver_a_seleccion_rol() None
         +procesar_solicitud_acceso(identificador: str, clave: str) RespuestaSistema
         +regresar_estado_estable() None
     }
 
     class VistaAplicacionMovil {
+        +float TIEMPO_RETORNO_SEGUNDOS$
+        +float INTERVALO_SONDEO_PIR_SEGUNDOS$
+        +float TIEMPO_INACTIVIDAD_CAPTURA_SEGUNDOS$
         -ControladorAccesoMovil _controlador
         -Page _page
         -Timer _timer_retorno
+        -Timer _timer_pir
+        -Timer _timer_inactividad
+        -bool _sondeo_pir_activo
+        -bool _validando_solicitud
+        -bool _mostrar_panel_simulacion
+        -bool _mostrar_preview_wireframe
+        -str _mensaje_validacion_local
+        -str _valor_id_temp
+        -str _valor_clave_temp
         +__init__(controlador: ControladorAccesoMovil) None
+        +obtener_controlador() ControladorAccesoMovil
         +inicializar_componentes(page: Page) None
         +actualizar_interfaz() None
+        +detener_temporizadores() None
     }
 
     VistaAplicacionMovil "1" --> "1" ControladorAccesoMovil : _controlador

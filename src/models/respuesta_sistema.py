@@ -94,10 +94,17 @@ class RespuestaSistema:
 
     @classmethod
     def desde_json(cls, datos: dict) -> "RespuestaSistema":
-        """Construye una instancia de RespuestaSistema a partir de un diccionario JSON."""
-        codigo = str(datos.get("codigo_resultado", cls.ERROR_SISTEMA))
+        """Construye una instancia de RespuestaSistema a partir de un diccionario JSON.
+
+        Soporta tanto 'codigo_resultado' como el alias 'resultado' usado en access_logic.py.
+        """
+        codigo_raw = datos.get("codigo_resultado") or datos.get("resultado") or cls.ERROR_SISTEMA
+        codigo = str(codigo_raw).strip().lower()
         autorizado = bool(datos.get("autorizado", codigo == cls.AUTORIZADO))
-        mensaje = str(datos.get("mensaje", "Respuesta recibida del servidor"))
+        mensaje = str(
+            datos.get("mensaje")
+            or cls.MAPA_TITULOS.get(codigo, "Respuesta recibida del servidor")
+        )
         puerta = str(datos.get("puerta", "PUERTA_EXTERIOR"))
         timestamp = str(datos.get("timestamp", datetime.now().strftime("%H:%M:%S")))
         return cls(

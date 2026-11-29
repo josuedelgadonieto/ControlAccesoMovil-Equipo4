@@ -184,6 +184,67 @@ class PruebasSubsistemaMovilEquipo4(unittest.TestCase):
             "02_presence_detected.png",
         )
 
+    def test_06_usuarios_sql_originales_y_alias_json(self) -> None:
+        """Verifica compatibilidad con usuarios de db_squema.sql (1111, 1112, 1113, 1121) y alias JSON."""
+        servicio = ServicioRedAcceso(modo_simulacion=True)
+        controlador = ControladorAccesoMovil(servicio)
+
+        # 1111 (General SQL): autorizado en Exterior, sin permiso en Interior
+        controlador.seleccionar_puerta(SolicitudAcceso.PUERTA_EXTERIOR)
+        controlador.avanzar_a_seleccion_rol()
+        controlador.seleccionar_rol_usuario("general")
+        r_ext = controlador.procesar_solicitud_acceso("1111", "123123")
+        self.assertTrue(r_ext.fue_autorizado())
+
+        controlador.regresar_estado_estable()
+        controlador.seleccionar_puerta(SolicitudAcceso.PUERTA_INTERIOR)
+        controlador.avanzar_a_seleccion_rol()
+        controlador.seleccionar_rol_usuario("general")
+        r_int = controlador.procesar_solicitud_acceso("1111", "123123")
+        self.assertEqual(r_int.obtener_codigo_resultado(), RespuestaSistema.SIN_PERMISO)
+
+        # 1121 (Usuario Sin Permisos SQL): denegado incluso en Exterior
+        controlador.regresar_estado_estable()
+        controlador.seleccionar_puerta(SolicitudAcceso.PUERTA_EXTERIOR)
+        controlador.avanzar_a_seleccion_rol()
+        controlador.seleccionar_rol_usuario("general")
+        r_sin_perm = controlador.procesar_solicitud_acceso("1121", "321321")
+        self.assertEqual(
+            r_sin_perm.obtener_codigo_resultado(), RespuestaSistema.SIN_PERMISO
+        )
+
+        # Compatibilidad de alias 'resultado' en RespuestaSistema.desde_json
+        resp_alias = RespuestaSistema.desde_json(
+            {"resultado": "autorizado", "puerta": "PUERTA_INTERIOR"}
+        )
+        self.assertTrue(resp_alias.fue_autorizado())
+        self.assertEqual(
+            resp_alias.obtener_wireframe_asociado(), "07_access_granted_result.png"
+        )
+
+    def test_07_exclusion_mutua_y_temporizadores_vista(self) -> None:
+        """Verifica exclusión de operaciones simultáneas (RNF-10) y limpieza de temporizadores."""
+        servicio = ServicioRedAcceso(modo_simulacion=True)
+        controlador = ControladorAccesoMovil(servicio)
+        vista = VistaAplicacionMovil(controlador=controlador)
+
+        # Simular operación activa en curso bloquea una segunda solicitud concurrente
+        controlador._operacion_en_curso = True
+        try:
+            resp_ocupado = controlador.procesar_solicitud_acceso("1112", "112233")
+            self.assertFalse(resp_ocupado.fue_autorizado())
+            self.assertEqual(
+                resp_ocupado.obtener_codigo_resultado(),
+                RespuestaSistema.ERROR_SISTEMA,
+            )
+        finally:
+            controlador._operacion_en_curso = False
+
+        vista.detener_temporizadores()
+        self.assertIsNone(vista._timer_retorno)
+        self.assertIsNone(vista._timer_pir)
+        self.assertIsNone(vista._timer_inactividad)
+
 
 if __name__ == "__main__":
     unittest.main()

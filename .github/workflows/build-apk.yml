@@ -1,0 +1,75 @@
+name: Compilar APK Android y Validar POO (Equipo 4)
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  pruebas-poo:
+    name: Pruebas Automatizadas POO
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias de red y pruebas
+        run: |
+          python -m pip install --upgrade pip
+          pip install "flet==0.27.6" "requests>=2.31.0"
+
+      - name: Ejecutar suite de pruebas unitarias e integración
+        run: python -m unittest discover -s tests -v
+
+  compilar-apk:
+    name: Generar Instalador Android (.apk)
+    needs: pruebas-poo
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configurar Java 17 (requerido por Gradle/Android)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Configurar Flutter SDK 3.27.4
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.4"
+          channel: "stable"
+          cache: true
+
+      - name: Instalar Flet 0.27.6
+        run: |
+          python -m pip install --upgrade pip
+          pip install "flet==0.27.6" "requests>=2.31.0"
+
+      - name: Compilar APK con Flet
+        env:
+          FLET_CLI_NO_RICH_OUTPUT: "true"
+        run: flet build apk --verbose
+
+      - name: Publicar artefacto APK descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: ControlAccesoMovil-Equipo4-APK
+          path: build/apk/*.apk
+          if-no-files-found: error

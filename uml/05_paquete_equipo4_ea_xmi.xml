@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.1"
+         xmlns:uml="http://schema.omg.org/spec/UML/2.1"
+         xmlns:xmi="http://schema.omg.org/spec/XMI/2.1">
+  <xmi:Documentation exporter="Enterprise Architect" exporterVersion="6.5"/>
+  <uml:Model xmi:type="uml:Model" name="EA_Model" visibility="public">
+    <packagedElement xmi:type="uml:Package" xmi:id="PKG_EQUIPO4" name="04 - Aplicación móvil y UML" visibility="public">
+
+      <!-- ==================== SUBPAQUETE: models ==================== -->
+      <packagedElement xmi:type="uml:Package" xmi:id="PKG_MODELS" name="models" visibility="public">
+        <packagedElement xmi:type="uml:Class" xmi:id="CLS_USUARIO_SESION" name="UsuarioSesion" visibility="public">
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_US_ROLES" name="ROLES_VALIDOS" visibility="public" isStatic="true"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_US_ID" name="_identificador" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_US_CLAVE" name="_clave" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_US_ROL" name="_rol" visibility="private"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_US_INIT" name="__init__" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_US_GET_ID" name="obtener_identificador" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_US_SET_ID" name="establecer_identificador" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_US_GET_CLAVE" name="obtener_clave" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_US_SET_CLAVE" name="establecer_clave" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_US_GET_ROL" name="obtener_rol" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_US_SET_ROL" name="establecer_rol" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_US_GET_ETQ" name="obtener_etiqueta_rol" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_US_VAL" name="validar_formato_credenciales" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_US_LIMPIAR" name="limpiar_credenciales" visibility="public"/>
+        </packagedElement>
+
+        <packagedElement xmi:type="uml:Class" xmi:id="CLS_SOLICITUD_ACCESO" name="SolicitudAcceso" visibility="public">
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SA_PEXT" name="PUERTA_EXTERIOR" visibility="public" isStatic="true"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SA_PINT" name="PUERTA_INTERIOR" visibility="public" isStatic="true"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SA_PVAL" name="PUERTAS_VALIDAS" visibility="public" isStatic="true"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SA_IDSOL" name="_id_solicitud" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SA_USR" name="_usuario" visibility="private" type="CLS_USUARIO_SESION"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SA_PDEST" name="_puerta_destino" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SA_TS" name="_timestamp" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SA_MET" name="_metodo_captura" visibility="private"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SA_INIT" name="__init__" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SA_GET_ID" name="obtener_id_solicitud" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SA_GET_USR" name="obtener_usuario" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SA_GET_PD" name="obtener_puerta_destino" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SA_GET_NP" name="obtener_nombre_puerta" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SA_GET_TS" name="obtener_timestamp" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SA_GET_MC" name="obtener_metodo_captura" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SA_VAL" name="es_solicitud_valida" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SA_JSON" name="serializar_json" visibility="public"/>
+        </packagedElement>
+
+        <packagedElement xmi:type="uml:Class" xmi:id="CLS_RESPUESTA_SISTEMA" name="RespuestaSistema" visibility="public">
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_RS_AUT_C" name="AUTORIZADO" visibility="public" isStatic="true"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_RS_SP_C" name="SIN_PERMISO" visibility="public" isStatic="true"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_RS_NR_C" name="NO_RECONOCIDO" visibility="public" isStatic="true"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_RS_ERR_C" name="ERROR_SISTEMA" visibility="public" isStatic="true"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_RS_COD" name="_codigo_resultado" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_RS_AUT" name="_autorizado" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_RS_MSG" name="_mensaje" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_RS_PTA" name="_puerta" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_RS_TS" name="_timestamp" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_RS_WF" name="_wireframe_asociado" visibility="private"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_RS_INIT" name="__init__" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_RS_GET_COD" name="obtener_codigo_resultado" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_RS_FUE_AUT" name="fue_autorizado" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_RS_GET_MSG" name="obtener_mensaje" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_RS_GET_PTA" name="obtener_puerta" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_RS_GET_TS" name="obtener_timestamp" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_RS_GET_WF" name="obtener_wireframe_asociado" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_RS_GET_SIM" name="obtener_simbolo_estado" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_RS_GET_TIT" name="obtener_titulo_estado" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_RS_DESDE_JSON" name="desde_json" visibility="public" isStatic="true"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_RS_ERR_RED" name="crear_error_red" visibility="public" isStatic="true"/>
+        </packagedElement>
+      </packagedElement>
+
+      <!-- ==================== SUBPAQUETE: services ==================== -->
+      <packagedElement xmi:type="uml:Package" xmi:id="PKG_SERVICES" name="services" visibility="public">
+        <packagedElement xmi:type="uml:Class" xmi:id="CLS_SERVICIO_RED" name="ServicioRedAcceso" visibility="public">
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SR_ESC_C" name="ESCENARIOS_SIMULACION" visibility="public" isStatic="true"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SR_URL" name="_url_base" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SR_TO" name="_timeout_segundos" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SR_SIM" name="_modo_simulacion" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SR_RPIR" name="_ruta_pir" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SR_RACC" name="_ruta_acceso" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SR_PIR_S" name="_estado_pir_simulado" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_SR_ESC" name="_escenario_simulado" visibility="private"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SR_INIT" name="__init__" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SR_CFG_CON" name="configurar_conexion" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SR_CFG_RUT" name="configurar_rutas_api" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SR_GET_URL" name="obtener_url_base" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SR_GET_TO" name="obtener_timeout_segundos" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SR_SET_SIM" name="establecer_modo_simulacion" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SR_ES_SIM" name="es_modo_simulacion" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SR_CFG_PIR" name="configurar_pir_simulado" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SR_GET_PIR" name="obtener_pir_simulado" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SR_SET_ESC" name="establecer_escenario_simulado" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SR_GET_ESC" name="obtener_escenario_simulado" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SR_CONS_PIR" name="consultar_presencia_pir" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_SR_ENVIAR" name="enviar_solicitud_acceso" visibility="public"/>
+        </packagedElement>
+      </packagedElement>
+
+      <!-- ==================== SUBPAQUETE: controllers ==================== -->
+      <packagedElement xmi:type="uml:Package" xmi:id="PKG_CONTROLLERS" name="controllers" visibility="public">
+        <packagedElement xmi:type="uml:Class" xmi:id="CLS_CONTROLADOR" name="ControladorAccesoMovil" visibility="public">
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_CA_SES" name="_sesion_actual" visibility="private" type="CLS_USUARIO_SESION"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_CA_RED" name="_servicio_red" visibility="private" type="CLS_SERVICIO_RED"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_CA_PTA" name="_puerta_seleccionada" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_CA_PIR" name="_presencia_pir_detectada" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_CA_ERR" name="_error_pir_red" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_CA_EST" name="_estado_vista_actual" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_CA_ULT" name="_ultima_respuesta" visibility="private" type="CLS_RESPUESTA_SISTEMA"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_CA_HIST" name="_historial_intentos" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_CA_OP" name="_operacion_en_curso" visibility="private"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_INIT" name="__init__" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_GET_SES" name="obtener_sesion_actual" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_GET_RED" name="obtener_servicio_red" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_GET_PTA" name="obtener_puerta_seleccionada" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_SEL_PTA" name="seleccionar_puerta" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_ESTA_PIR" name="esta_presencia_detectada" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_HAY_ERR" name="hay_error_pir_red" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_ESTA_OP" name="esta_operacion_en_curso" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_GET_EST" name="obtener_estado_vista" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_GET_WF" name="obtener_wireframe_actual" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_GET_ULT" name="obtener_ultima_respuesta" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_GET_HIS" name="obtener_historial_intentos" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_VER_PIR" name="verificar_sensor_pir" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_AV_ROL" name="avanzar_a_seleccion_rol" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_SEL_ROL" name="seleccionar_rol_usuario" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_VOL_ROL" name="volver_a_seleccion_rol" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_PROC" name="procesar_solicitud_acceso" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_CA_REG_EST" name="regresar_estado_estable" visibility="public"/>
+        </packagedElement>
+      </packagedElement>
+
+      <!-- ==================== SUBPAQUETE: views ==================== -->
+      <packagedElement xmi:type="uml:Package" xmi:id="PKG_VIEWS" name="views" visibility="public">
+        <packagedElement xmi:type="uml:Class" xmi:id="CLS_VISTA_MOVIL" name="VistaAplicacionMovil" visibility="public">
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_VM_CTRL" name="_controlador" visibility="private" type="CLS_CONTROLADOR"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_VM_PAGE" name="_page" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_VM_TRET" name="_timer_retorno" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_VM_TPIR" name="_timer_pir" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_VM_TINA" name="_timer_inactividad" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_VM_SPIR" name="_sondeo_pir_activo" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_VM_VAL" name="_validando_solicitud" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_VM_PSIM" name="_mostrar_panel_simulacion" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_VM_PWF" name="_mostrar_preview_wireframe" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_VM_MSG" name="_mensaje_validacion_local" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_VM_ID" name="_valor_id_temp" visibility="private"/>
+          <ownedAttribute xmi:type="uml:Property" xmi:id="ATTR_VM_CLV" name="_valor_clave_temp" visibility="private"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_VM_INIT" name="__init__" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_VM_GET_CTRL" name="obtener_controlador" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_VM_INIT_COMP" name="inicializar_componentes" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_VM_ACT_UI" name="actualizar_interfaz" visibility="public"/>
+          <ownedOperation xmi:type="uml:Operation" xmi:id="OP_VM_DET_TIM" name="detener_temporizadores" visibility="public"/>
+        </packagedElement>
+      </packagedElement>
+
+      <!-- ==================== RELACIONES UML ==================== -->
+      <packagedElement xmi:type="uml:Association" xmi:id="ASSOC_VISTA_CTRL" name="_controlador">
+        <memberEnd xmi:idref="END_VC_1"/>
+        <memberEnd xmi:idref="END_VC_2"/>
+        <ownedEnd xmi:type="uml:Property" xmi:id="END_VC_1" type="CLS_VISTA_MOVIL" association="ASSOC_VISTA_CTRL"/>
+        <ownedEnd xmi:type="uml:Property" xmi:id="END_VC_2" type="CLS_CONTROLADOR" association="ASSOC_VISTA_CTRL"/>
+      </packagedElement>
+
+      <packagedElement xmi:type="uml:Association" xmi:id="ASSOC_CTRL_SES" name="_sesion_actual">
+        <memberEnd xmi:idref="END_CS_1"/>
+        <memberEnd xmi:idref="END_CS_2"/>
+        <ownedEnd xmi:type="uml:Property" xmi:id="END_CS_1" type="CLS_CONTROLADOR" association="ASSOC_CTRL_SES"/>
+        <ownedEnd xmi:type="uml:Property" xmi:id="END_CS_2" type="CLS_USUARIO_SESION" aggregation="composite" association="ASSOC_CTRL_SES"/>
+      </packagedElement>
+
+      <packagedElement xmi:type="uml:Association" xmi:id="ASSOC_CTRL_RED" name="_servicio_red">
+        <memberEnd xmi:idref="END_CR_1"/>
+        <memberEnd xmi:idref="END_CR_2"/>
+        <ownedEnd xmi:type="uml:Property" xmi:id="END_CR_1" type="CLS_CONTROLADOR" association="ASSOC_CTRL_RED"/>
+        <ownedEnd xmi:type="uml:Property" xmi:id="END_CR_2" type="CLS_SERVICIO_RED" association="ASSOC_CTRL_RED"/>
+      </packagedElement>
+
+      <packagedElement xmi:type="uml:Association" xmi:id="ASSOC_CTRL_HIST" name="_historial_intentos">
+        <memberEnd xmi:idref="END_CH_1"/>
+        <memberEnd xmi:idref="END_CH_2"/>
+        <ownedEnd xmi:type="uml:Property" xmi:id="END_CH_1" type="CLS_CONTROLADOR" association="ASSOC_CTRL_HIST"/>
+        <ownedEnd xmi:type="uml:Property" xmi:id="END_CH_2" type="CLS_RESPUESTA_SISTEMA" aggregation="shared" association="ASSOC_CTRL_HIST"/>
+      </packagedElement>
+
+      <packagedElement xmi:type="uml:Association" xmi:id="ASSOC_SOL_USR" name="_usuario">
+        <memberEnd xmi:idref="END_SU_1"/>
+        <memberEnd xmi:idref="END_SU_2"/>
+        <ownedEnd xmi:type="uml:Property" xmi:id="END_SU_1" type="CLS_SOLICITUD_ACCESO" association="ASSOC_SOL_USR"/>
+        <ownedEnd xmi:type="uml:Property" xmi:id="END_SU_2" type="CLS_USUARIO_SESION" association="ASSOC_SOL_USR"/>
+      </packagedElement>
+
+      <packagedElement xmi:type="uml:Dependency" xmi:id="DEP_CTRL_SOL" name="create" client="CLS_CONTROLADOR" supplier="CLS_SOLICITUD_ACCESO"/>
+      <packagedElement xmi:type="uml:Dependency" xmi:id="DEP_RED_SOL" name="use" client="CLS_SERVICIO_RED" supplier="CLS_SOLICITUD_ACCESO"/>
+      <packagedElement xmi:type="uml:Dependency" xmi:id="DEP_RED_RESP" name="create" client="CLS_SERVICIO_RED" supplier="CLS_RESPUESTA_SISTEMA"/>
+
+    </packagedElement>
+  </uml:Model>
+</xmi:XMI>

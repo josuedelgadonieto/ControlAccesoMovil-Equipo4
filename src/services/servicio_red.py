@@ -42,11 +42,24 @@ class ServicioRedAcceso:
         self._url_base: str = url_base.rstrip("/")
         self._timeout_segundos: float = timeout_segundos
         self._modo_simulacion: bool = modo_simulacion
+        self._ruta_pir: str = "/api/v1/pir/{puerta}"
+        self._ruta_acceso: str = "/api/v1/acceso"
         self._estado_pir_simulado: dict[str, bool] = {
             SolicitudAcceso.PUERTA_EXTERIOR: True,
             SolicitudAcceso.PUERTA_INTERIOR: True,
         }
         self._escenario_simulado: str = "auto"
+
+    def configurar_rutas_api(
+        self,
+        ruta_pir: str = "/api/v1/pir/{puerta}",
+        ruta_acceso: str = "/api/v1/acceso",
+    ) -> None:
+        """Permite adaptar las rutas de endpoints HTTP al integrar con el servidor central."""
+        if ruta_pir and "{puerta}" in ruta_pir:
+            self._ruta_pir = "/" + ruta_pir.lstrip("/")
+        if ruta_acceso:
+            self._ruta_acceso = "/" + ruta_acceso.lstrip("/")
 
     def configurar_conexion(self, url_base: str, timeout_segundos: float = 2.0) -> None:
         """Actualiza la URL del servidor en red local y el tiempo máximo de espera (RNF-06)."""
@@ -98,10 +111,16 @@ class ServicioRedAcceso:
                 return False, True
             return self.obtener_pir_simulado(puerta), False
 
-        endpoint = f"{self._url_base}/api/v1/pir/{puerta}"
+        ruta = self._ruta_pir.format(puerta=puerta)
+        endpoint = f"{self._url_base}{ruta}"
         try:
             datos = self._ejecutar_get_json(endpoint)
-            presencia = bool(datos.get("presencia_detectada", False))
+            presencia = bool(
+                datos.get(
+                    "presencia_detectada",
+                    datos.get("pir_activo", datos.get("activo", False)),
+                )
+            )
             return presencia, False
         except Exception:
             return False, True
@@ -118,7 +137,7 @@ class ServicioRedAcceso:
         if self._modo_simulacion:
             return self._simular_respuesta_nodo_remoto(payload)
 
-        endpoint = f"{self._url_base}/api/v1/acceso"
+        endpoint = f"{self._url_base}{self._ruta_acceso}"
         try:
             datos_respuesta = self._ejecutar_post_json(endpoint, payload)
             return RespuestaSistema.desde_json(datos_respuesta)
@@ -195,16 +214,50 @@ class ServicioRedAcceso:
                 timestamp=hora,
             )
 
-        # Escenario 'auto': emula la base de datos remota del servidor mock
+        # Escenario 'auto': emula la base de datos remota del servidor mock + db_squema.sql
         catalogo_remoto_simulado = {
+            # Usuarios originales de scripts_db/db_squema.sql (ControlAccesoLocal)
+            ("1111", "123123"): {
+                "nombre": "Usuario General Prueba",
+                "rol": "general",
+                "activo": True,
+                "puertas": [SolicitudAcceso.PUERTA_EXTERIOR],
+            },
+            ("1112", "112233"): {
+                "nombre": "Administrador Prueba",
+                "rol": "admin",
+                "activo": True,
+                "puertas": [
+                    SolicitudAcceso.PUERTA_EXTERIOR,
+                    SolicitudAcceso.PUERTA_INTERIOR,
+                ],
+            },
+            ("1113", "332211"): {
+                "nombre": "Servicio Técnico Prueba",
+                "rol": "technical",
+                "activo": True,
+                "puertas": [
+                    SolicitudAcceso.PUERTA_EXTERIOR,
+                    SolicitudAcceso.PUERTA_INTERIOR,
+                ],
+            },
+            ("1121", "321321"): {
+                "nombre": "Usuario Sin Permisos",
+                "rol": "general",
+                "activo": True,
+                "puertas": [],
+            },
+            # Usuarios cortos de demostración rápida Equipo 4
             ("1001", "1234"): {
                 "nombre": "Usuario General 1001",
                 "rol": "general",
+                "activo": True,
                 "puertas": [SolicitudAcceso.PUERTA_EXTERIOR],
             },
             ("2001", "5678"): {
                 "nombre": "Soporte Técnico 2001",
                 "rol": "technical",
+                "activo": True,
                 "puertas": [
                     SolicitudAcceso.PUERTA_EXTERIOR,
                     SolicitudAcceso.PUERTA_INTERIOR,
@@ -213,6 +266,7 @@ class ServicioRedAcceso:
             ("9001", "0000"): {
                 "nombre": "Administrador 9001",
                 "rol": "admin",
+                "activo": True,
                 "puertas": [
                     SolicitudAcceso.PUERTA_EXTERIOR,
                     SolicitudAcceso.PUERTA_INTERIOR,
@@ -234,7 +288,7 @@ class ServicioRedAcceso:
         rol_coincide = es_admin or registro["rol"] == rol
         tiene_permiso_puerta = puerta in registro["puertas"]
 
-        if not rol_coincide or not tiene_permiso_puerta:
+        if not registro.get("activo", True) or not rol_coincide or not tiene_permiso_puerta:
             return RespuestaSistema(
                 codigo_resultado=RespuestaSistema.SIN_PERMISO,
                 autorizado=False,

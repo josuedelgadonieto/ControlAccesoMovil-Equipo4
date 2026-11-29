@@ -76,10 +76,13 @@ package "04 - Aplicación móvil y UML" {
             - _url_base : str
             - _timeout_segundos : float
             - _modo_simulacion : bool
+            - _ruta_pir : str
+            - _ruta_acceso : str
             - _estado_pir_simulado : dict[str, bool]
             - _escenario_simulado : str
             + __init__(url_base: str = "http://127.0.0.1:8000", timeout_segundos: float = 2.0, modo_simulacion: bool = True) : None
             + configurar_conexion(url_base: str, timeout_segundos: float = 2.0) : None
+            + configurar_rutas_api(ruta_pir: str = "/api/v1/pir/{puerta}", ruta_acceso: str = "/api/v1/acceso") : None
             + obtener_url_base() : str
             + obtener_timeout_segundos() : float
             + establecer_modo_simulacion(activo: bool) : None
@@ -100,6 +103,7 @@ package "04 - Aplicación móvil y UML" {
             + {static} ESTADO_SELECCION_ROL : str = "SELECCION_ROL"
             + {static} ESTADO_LOGIN : str = "LOGIN"
             + {static} ESTADO_RESULTADO : str = "RESULTADO"
+            + {static} WIREFRAMES_LOGIN_POR_ROL : dict[str, str]
             - _sesion_actual : UsuarioSesion
             - _servicio_red : ServicioRedAcceso
             - _puerta_seleccionada : str
@@ -108,12 +112,15 @@ package "04 - Aplicación móvil y UML" {
             - _estado_vista_actual : str
             - _ultima_respuesta : RespuestaSistema
             - _historial_intentos : list[RespuestaSistema]
+            - _operacion_en_curso : bool
             + __init__(servicio_red: ServicioRedAcceso) : None
             + obtener_sesion_actual() : UsuarioSesion
             + obtener_servicio_red() : ServicioRedAcceso
             + obtener_puerta_seleccionada() : str
             + seleccionar_puerta(puerta: str) : bool
             + esta_presencia_detectada() : bool
+            + hay_error_pir_red() : bool
+            + esta_operacion_en_curso() : bool
             + obtener_estado_vista() : str
             + obtener_wireframe_actual() : str
             + obtener_ultima_respuesta() : RespuestaSistema
@@ -134,15 +141,25 @@ package "04 - Aplicación móvil y UML" {
             + {static} COLOR_DANGER : str = "#e74c3c"
             + {static} COLOR_WARNING : str = "#f39c12"
             + {static} TIEMPO_RETORNO_SEGUNDOS : float = 3.5
+            + {static} INTERVALO_SONDEO_PIR_SEGUNDOS : float = 1.5
+            + {static} TIEMPO_INACTIVIDAD_CAPTURA_SEGUNDOS : float = 20.0
             - _controlador : ControladorAccesoMovil
             - _page : ft.Page
             - _timer_retorno : Timer
+            - _timer_pir : Timer
+            - _timer_inactividad : Timer
+            - _sondeo_pir_activo : bool
+            - _validando_solicitud : bool
             - _mostrar_panel_simulacion : bool
             - _mostrar_preview_wireframe : bool
+            - _mensaje_validacion_local : str
+            - _valor_id_temp : str
+            - _valor_clave_temp : str
             + __init__(controlador: ControladorAccesoMovil) : None
             + obtener_controlador() : ControladorAccesoMovil
             + inicializar_componentes(page: ft.Page) : None
             + actualizar_interfaz() : None
+            + detener_temporizadores() : None
         }
     }
 }

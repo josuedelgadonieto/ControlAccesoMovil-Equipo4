@@ -20,3 +20,12 @@ copyright = "Copyright (C) 2026 Equipo 4"
 
 [tool.flet.app]
 path = "."
+exclude = ["tests", "uml", "mock_server", "docs", ".github"]
+
+[tool.flet.android.permission]
+"android.permission.INTERNET" = true
+"android.permission.ACCESS_NETWORK_STATE" = true
+
+[tool.flet.android.manifest_application]
+usesCleartextTraffic = "true"
+
