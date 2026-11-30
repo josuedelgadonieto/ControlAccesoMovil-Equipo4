@@ -23,11 +23,10 @@ class DomainModelsTest {
 
     @Test
     fun sesionMovilConstruyeEncabezadoBearer() {
-        val usuario = UsuarioIdentificado("1111")
         val sesion = SesionMovil(
             token = "tok_abc123",
             expiraIso = "2026-11-30T03:00:00Z",
-            usuario = usuario
+            usuario = UsuarioIdentificado("1111")
         )
         assertEquals("Bearer tok_abc123", sesion.encabezadoAutorizacion())
     }
@@ -42,14 +41,39 @@ class DomainModelsTest {
     }
 
     @Test
+    fun consultaDePresenciaPuedeReportarSesionVencidaYLimiteExcedido() {
+        val vencida: ResultadoOperacion<EstadoPresencia> =
+            ResultadoOperacion.SesionInvalida("Token vencido")
+        val limite: ResultadoOperacion<EstadoPresencia> =
+            ResultadoOperacion.LimiteExcedido(esperarSegundos = 3)
+
+        assertTrue(vencida is ResultadoOperacion.SesionInvalida)
+        assertEquals(3L, (limite as ResultadoOperacion.LimiteExcedido).esperarSegundos)
+    }
+
+    @Test
+    fun estadoSolicitudMapeaCodigosDelServidorIncluyendoPresent() {
+        assertEquals(EstadoSolicitud.PRESENTE, EstadoSolicitud.desdeCodigo("present"))
+        assertEquals(EstadoSolicitud.PENDIENTE, EstadoSolicitud.desdeCodigo("pending"))
+        assertEquals(EstadoSolicitud.OCUPADA, EstadoSolicitud.desdeCodigo("busy"))
+        assertEquals(EstadoSolicitud.COMPLETADA, EstadoSolicitud.desdeCodigo("complete"))
+        assertEquals(EstadoSolicitud.EXPIRADA, EstadoSolicitud.desdeCodigo("expired"))
+    }
+
+    @Test
+    fun estadoSolicitudDesconocidoNoSeConvierteEnPendiente() {
+        assertNull(EstadoSolicitud.desdeCodigo("error_interno"))
+        assertNull(EstadoSolicitud.desdeCodigo(null))
+    }
+
+    @Test
     fun solicitudAccesoActualizaEstadoYDetectaFinalizacion() {
-        val id = UUID.randomUUID()
-        val inicial = SolicitudAcceso(id = id, puerta = PuertaAcceso.INTERIOR)
+        val inicial = SolicitudAcceso(id = UUID.randomUUID(), puerta = PuertaAcceso.INTERIOR)
         assertFalse(inicial.estaFinalizada())
         assertNull(inicial.resultado)
 
         val completada = inicial.conActualizacion(
-            nuevoEstado = EstadoSolicitud.COMPLETE,
+            nuevoEstado = EstadoSolicitud.COMPLETADA,
             nuevoResultado = ResultadoAcceso.AUTORIZADO
         )
         assertTrue(completada.estaFinalizada())

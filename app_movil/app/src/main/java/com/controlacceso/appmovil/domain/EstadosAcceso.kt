@@ -18,16 +18,25 @@ sealed class EstadoPresencia {
 
 /**
  * Ciclo de vida de una solicitud de acceso reportado por la API del sistema.
+ * El nombre de cada constante está en español; [codigoApi] conserva el valor
+ * exacto que envía el servidor (documentacion/mobile_api_contract.md).
  */
 enum class EstadoSolicitud(val codigoApi: String) {
-    PENDING("pending"),
-    BUSY("busy"),
-    COMPLETE("complete"),
-    EXPIRED("expired");
+    /** Estado "present" del modelo original (AccessRequestModels.kt). */
+    PRESENTE("present"),
+    PENDIENTE("pending"),
+    OCUPADA("busy"),
+    COMPLETADA("complete"),
+    EXPIRADA("expired");
 
     companion object {
-        fun desdeCodigo(codigo: String?): EstadoSolicitud =
-            entries.firstOrNull { it.codigoApi.equals(codigo?.trim(), ignoreCase = true) } ?: PENDING
+        /**
+         * Devuelve null si el servidor envía un estado desconocido. Quien llama
+         * debe tratarlo como falla técnica, nunca como "procesando", para no
+         * dejar al usuario esperando indefinidamente.
+         */
+        fun desdeCodigo(codigo: String?): EstadoSolicitud? =
+            entries.firstOrNull { it.codigoApi.equals(codigo?.trim(), ignoreCase = true) }
     }
 }
 

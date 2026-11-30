@@ -9,11 +9,11 @@ import java.util.UUID
 data class SolicitudAcceso(
     val id: UUID,
     val puerta: PuertaAcceso,
-    val estado: EstadoSolicitud = EstadoSolicitud.PENDING,
+    val estado: EstadoSolicitud = EstadoSolicitud.PENDIENTE,
     val resultado: ResultadoAcceso? = null
 ) {
     fun estaFinalizada(): Boolean =
-        estado == EstadoSolicitud.COMPLETE || estado == EstadoSolicitud.EXPIRED
+        estado == EstadoSolicitud.COMPLETADA || estado == EstadoSolicitud.EXPIRADA
 
     fun conActualizacion(
         nuevoEstado: EstadoSolicitud,
