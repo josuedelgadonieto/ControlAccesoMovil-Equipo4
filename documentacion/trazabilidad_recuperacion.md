@@ -4,6 +4,9 @@ Este documento respalda formalmente el criterio **C1 (*"Se recuperó y adaptó l
 
 ---
 
+
+> **Crédito explícito de autoría:** El código base recuperado en `app_movil/` y su documentación inicial son autoría de `@Gowrgie`, `@diegoArmandoR-m` y `@Sergio-Becerril` en `Gowrgie/ControlAccesoLocal`. La contribución de la Triada Equipo 4 (`@josuedelgadonieto`, `@OMagkral-Luis` y `@ArantzaJQ`) es la adaptación a dos puertas (Puerta Exterior e Interior), la refactorización a arquitectura POO (`domain/`, `data/`, `viewmodel/`, `ui/`), las pruebas unitarias JUnit y el modelado UML final en Enterprise Architect.
+
 ## 1. Procedencia de la Base Recuperada
 
 * **Repositorio origen:** [`https://github.com/Gowrgie/ControlAccesoLocal`](https://github.com/Gowrgie/ControlAccesoLocal) (rama `main`, estado del 18 de noviembre de 2026).

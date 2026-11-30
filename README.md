@@ -10,17 +10,17 @@ Subsistema correspondiente a la **Triada 4 (Aplicación móvil y modelado UML)**
 
 ### Checklist de la Triada (9 criterios × 5 puntos = 45 puntos)
 
-| ID | Criterio Oficial | Valor | Estado / Ubicación |
+| ID | Criterio Oficial | Valor | Estado real en `main` / Issues asociados |
 | :---: | :--- | :---: | :--- |
-| **C1** | Se recuperó y adaptó la aplicación móvil desarrollada previamente | **5** | `app_movil/` recuperada de `Gowrgie/ControlAccesoLocal` + `wireframe/app/` |
-| **C2** | El usuario puede identificarse y realizar una solicitud de acceso desde la aplicación | **5** | ID + contraseña y biometría Android (`IdentificationScreen`, `RequestScreen` con 2 puertas) |
-| **C3** | La solicitud puede habilitarse de acuerdo con la detección de presencia realizada por el sistema | **5** | Consulta asíncrona de presencia PIR (`GET /presence`) por puerta seleccionada |
-| **C4** | La aplicación se comunica correctamente con el sistema y recibe autorización o rechazo | **5** | Comunicación HTTPS/HTTP vía Retrofit sin lógica de permisos en el cliente |
-| **C5** | La aplicación muestra correctamente resultados y condiciones de error y regresa a un estado estable | **5** | `ResultScreen` (autorizado, sin permiso, no reconocido, error técnico, expirado y retorno automático) |
-| **C6** | La implementación mantiene una organización orientada a objetos | **5** | Refactorización POO de `android_class_design.md`: `domain/`, `data/`, `viewmodel/`, `ui/` |
-| **C7** | Diagrama UML de casos de uso correspondiente con la aplicación final | **5** | Paquete `04 - Aplicación móvil y UML` en Enterprise Architect |
-| **C8** | Diagrama UML de clases correspondiente con las clases realmente implementadas | **5** | Correspondencia 1 a 1 verificada contra `app_movil/app/src/main/java/...` |
-| **C9** | Diagramas UML de secuencia y actividad de una operación completa de acceso | **5** | Operación completa (presencia PIR → solicitud → validación remota → resultado → estado estable) |
+| **C1** | Se recuperó y adaptó la aplicación móvil desarrollada previamente | **5** | ✅ Base `app_movil/` y `wireframe/app/` recuperada en `main`; trazabilidad en PR #12 |
+| **C2** | El usuario puede identificarse y realizar una solicitud de acceso desde la aplicación | **5** | 🔄 Identificación base en `main` (1 puerta); adaptación a 2 puertas pendiente en `#1` y `#4` |
+| **C3** | La solicitud puede habilitarse de acuerdo con la detección de presencia realizada por el sistema | **5** | 🔄 `GET /presence` base en `main`; consulta PIR por puerta pendiente en `#1` y `#8` |
+| **C4** | La aplicación se comunica correctamente con el sistema y recibe autorización o rechazo | **5** | 🔄 Retrofit base en `main` (host/cert anterior); adaptación a nodos reales de Equipos 2 y 3 pendiente en `#2`, `#8` y `#9` |
+| **C5** | La aplicación muestra correctamente resultados y condiciones de error y regresa a un estado estable | **5** | 🔄 `ResultScreen` base en `main`; desacople al ViewModel y pruebas JUnit pendientes en `#4` y `#5` |
+| **C6** | La implementación mantiene una organización orientada a objetos | **5** | 🔄 Capa `domain/` en revisión (PR #11 / `#7`); `RepositorioAccesoRemoto` (`#8`) y `AccesoViewModel` (`#1`) pendientes |
+| **C7** | Diagrama UML de casos de uso correspondiente con la aplicación final | **5** | ⏳ Pendiente en Enterprise Architect (`#3`, Paquete `04 - Aplicación móvil y UML`) |
+| **C8** | Diagrama UML de clases correspondiente con las clases realmente implementadas | **5** | ⏳ Pendiente en Enterprise Architect (`#3`, se verificará 1 a 1 al integrar `#1`, `#7` y `#8`) |
+| **C9** | Diagramas UML de secuencia y actividad de una operación completa de acceso | **5** | ⏳ Pendiente en Enterprise Architect (`#6`, Paquete `04 - Aplicación móvil y UML`) |
 | | **Total Checklist Triada 4** | **45** | *(+ 15% Integración general + 20% Reporte único + 20% Presentación y defensa)* |
 
 ---
