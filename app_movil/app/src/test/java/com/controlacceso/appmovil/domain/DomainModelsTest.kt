@@ -1,0 +1,68 @@
+package com.controlacceso.appmovil.domain
+
+import java.util.UUID
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DomainModelsTest {
+
+    @Test
+    fun puertaAccesoResuelveCodigosValidosEInvalidos() {
+        assertEquals(PuertaAcceso.EXTERIOR, PuertaAcceso.desdeCodigo("exterior"))
+        assertEquals(PuertaAcceso.INTERIOR, PuertaAcceso.desdeCodigo("INTERIOR"))
+        assertNull(PuertaAcceso.desdeCodigo("bodega"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun usuarioIdentificadoRechazaIdentificadorVacio() {
+        UsuarioIdentificado("   ")
+    }
+
+    @Test
+    fun sesionMovilConstruyeEncabezadoBearer() {
+        val usuario = UsuarioIdentificado("1111")
+        val sesion = SesionMovil(
+            token = "tok_abc123",
+            expiraIso = "2026-11-30T03:00:00Z",
+            usuario = usuario
+        )
+        assertEquals("Bearer tok_abc123", sesion.encabezadoAutorizacion())
+    }
+
+    @Test
+    fun estadoPresenciaSoloHabilitaSolicitudCuandoEsActiva() {
+        assertTrue(EstadoPresencia.Activa(PuertaAcceso.EXTERIOR).permiteSolicitarAcceso())
+        assertFalse(EstadoPresencia.Inactiva(PuertaAcceso.EXTERIOR).permiteSolicitarAcceso())
+        assertFalse(
+            EstadoPresencia.Desconocida(PuertaAcceso.INTERIOR, "Sin conexión").permiteSolicitarAcceso()
+        )
+    }
+
+    @Test
+    fun solicitudAccesoActualizaEstadoYDetectaFinalizacion() {
+        val id = UUID.randomUUID()
+        val inicial = SolicitudAcceso(id = id, puerta = PuertaAcceso.INTERIOR)
+        assertFalse(inicial.estaFinalizada())
+        assertNull(inicial.resultado)
+
+        val completada = inicial.conActualizacion(
+            nuevoEstado = EstadoSolicitud.COMPLETE,
+            nuevoResultado = ResultadoAcceso.AUTORIZADO
+        )
+        assertTrue(completada.estaFinalizada())
+        assertEquals(ResultadoAcceso.AUTORIZADO, completada.resultado)
+        assertEquals(PuertaAcceso.INTERIOR, completada.puerta)
+    }
+
+    @Test
+    fun resultadoAccesoMapeaVocabularioOficialDelSistema() {
+        assertEquals(ResultadoAcceso.AUTORIZADO, ResultadoAcceso.desdeCodigo("autorizado"))
+        assertEquals(ResultadoAcceso.SIN_PERMISO, ResultadoAcceso.desdeCodigo("sin_permiso"))
+        assertEquals(ResultadoAcceso.NO_RECONOCIDO, ResultadoAcceso.desdeCodigo("no_reconocido"))
+        assertEquals(ResultadoAcceso.ERROR_SISTEMA, ResultadoAcceso.desdeCodigo("error_sistema"))
+        assertNull(ResultadoAcceso.desdeCodigo("desconocido"))
+    }
+}
