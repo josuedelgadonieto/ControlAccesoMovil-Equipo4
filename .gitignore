@@ -1,24 +1,25 @@
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[cod]
-*$py.class
-
-# Virtual environments
-venv/
-.venv/
-env/
-ENV/
-
-# Flet / Flutter / Android build artifacts
-build/
-dist/
+# Android / Gradle
+*.iml
+.gradle/
+local.properties
+.idea/
+.DS_Store
+app_movil/build/
+app_movil/app/build/
+app_movil/captures/
+.externalNativeBuild/
+.cxx/
 *.apk
 *.aab
-.flet/
+*.ap_
+*.dex
+*.keystore
+*.jks
 
-# IDE and OS files
+# Python (servidor simulado externo temporal)
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+.pytest_cache/
 .vscode/
-.idea/
-*.swp
-.DS_Store
-Thumbs.db
