@@ -91,6 +91,7 @@ package "04 - Aplicación móvil y UML" {
             + obtener_pir_simulado(puerta: str) : bool
             + establecer_escenario_simulado(escenario: str) : None
             + obtener_escenario_simulado() : str
+            + verificar_conexion_servidor() : tuple[bool, str]
             + consultar_presencia_pir(puerta: str) : tuple[bool, bool]
             + enviar_solicitud_acceso(solicitud: SolicitudAcceso) : RespuestaSistema
         }

@@ -56,6 +56,7 @@ class VistaAplicacionMovil:
         self._mostrar_panel_simulacion: bool = False
         self._mostrar_preview_wireframe: bool = False
         self._mensaje_validacion_local: str = ""
+        self._estado_diagnostico_red: str = ""
         self._valor_id_temp: str = ""
         self._valor_clave_temp: str = ""
 
@@ -327,6 +328,21 @@ class VistaAplicacionMovil:
                         ],
                     ),
                     campo_url,
+                    ft.Row(
+                        alignment="spaceBetween",
+                        vertical_alignment="center",
+                        controls=[
+                            ft.OutlinedButton(
+                                text="Probar Conexión",
+                                on_click=self._evento_probar_conexion,
+                            ),
+                            ft.Text(
+                                self._estado_diagnostico_red,
+                                size=11,
+                                color=self.COLOR_LIGHT_BOX,
+                            ),
+                        ],
+                    ),
                     ft.Text(
                         "Simular Sensor PIR por Puerta:",
                         size=11,
@@ -919,6 +935,13 @@ class VistaAplicacionMovil:
 
     def _evento_verificar_pir(self, _e=None) -> None:
         self._controlador.verificar_sensor_pir()
+        self.actualizar_interfaz()
+
+    def _evento_probar_conexion(self, _e=None) -> None:
+        servicio = self._controlador.obtener_servicio_red()
+        ok, detalle = servicio.verificar_conexion_servidor()
+        prefijo = "[OK]" if ok else "[!]"
+        self._estado_diagnostico_red = f"{prefijo} {detalle}"
         self.actualizar_interfaz()
 
     def _evento_cambiar_modo_simulacion(self, e) -> None:

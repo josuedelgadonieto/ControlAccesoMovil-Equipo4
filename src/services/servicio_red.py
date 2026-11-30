@@ -10,6 +10,7 @@ central de control de acceso. Cumple con las restricciones de la rúbrica:
 """
 from datetime import datetime
 import json
+import time
 import urllib.request
 import urllib.error
 
@@ -99,6 +100,29 @@ class ServicioRedAcceso:
     def obtener_escenario_simulado(self) -> str:
         """Retorna el escenario simulado actual."""
         return self._escenario_simulado
+
+    def verificar_conexion_servidor(self) -> tuple[bool, str]:
+        """Ejecuta un diagnóstico rápido (Healthcheck) hacia el nodo central en red local."""
+        if self._modo_simulacion:
+            if self._escenario_simulado == "error_sistema":
+                return False, "Fallo de red simulado activo"
+            return True, "Modo simulación activo (Nodo emulado OK)"
+
+        inicio = time.perf_counter()
+        try:
+            self._ejecutar_get_json(f"{self._url_base}/api/v1/health")
+            ms = int((time.perf_counter() - inicio) * 1000)
+            return True, f"Conectado a {self._url_base} ({ms} ms)"
+        except Exception:
+            try:
+                ruta_respaldo = self._ruta_pir.format(
+                    puerta=SolicitudAcceso.PUERTA_EXTERIOR
+                )
+                self._ejecutar_get_json(f"{self._url_base}{ruta_respaldo}")
+                ms = int((time.perf_counter() - inicio) * 1000)
+                return True, f"Conectado a {self._url_base} ({ms} ms)"
+            except Exception as error:
+                return False, f"Inalcanzable ({self._url_base}): {error}"
 
     def consultar_presencia_pir(self, puerta: str) -> tuple[bool, bool]:
         """Consulta al sistema si el sensor PIR de la puerta seleccionada detecta presencia (RF-08).

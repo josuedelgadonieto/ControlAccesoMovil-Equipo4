@@ -142,6 +142,10 @@ try:
         version="1.0.0",
     )
 
+    @app.get("/api/v1/health")
+    def get_health():
+        return {"status": "ok", "servicio": "NodoCentralSimulado-Equipo4"}
+
     @app.get("/api/v1/pir/{puerta}")
     def get_pir(puerta: str):
         return NODO_SIMULADO.consultar_pir(puerta)
@@ -172,6 +176,11 @@ class ManejadorHTTP(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         ruta = urlparse(self.path).path
+        if ruta == "/api/v1/health":
+            self._enviar_json(
+                200, {"status": "ok", "servicio": "NodoCentralSimulado-Equipo4"}
+            )
+            return
         if ruta.startswith("/api/v1/pir/"):
             puerta = ruta.split("/api/v1/pir/")[-1]
             self._enviar_json(200, NODO_SIMULADO.consultar_pir(puerta))

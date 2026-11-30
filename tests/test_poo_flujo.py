@@ -245,6 +245,21 @@ class PruebasSubsistemaMovilEquipo4(unittest.TestCase):
         self.assertIsNone(vista._timer_pir)
         self.assertIsNone(vista._timer_inactividad)
 
+    def test_08_diagnostico_healthcheck_servidor(self) -> None:
+        """Verifica el diagnóstico de conexión (Healthcheck) en modo simulación y red inalcanzable."""
+        servicio_sim = ServicioRedAcceso(modo_simulacion=True)
+        ok, msg = servicio_sim.verificar_conexion_servidor()
+        self.assertTrue(ok)
+        self.assertIn("OK", msg)
+
+        servicio_caido = ServicioRedAcceso(
+            url_base="http://127.0.0.1:59998",
+            timeout_segundos=0.5,
+            modo_simulacion=False,
+        )
+        ok_red, _ = servicio_caido.verificar_conexion_servidor()
+        self.assertFalse(ok_red)
+
 
 if __name__ == "__main__":
     unittest.main()
