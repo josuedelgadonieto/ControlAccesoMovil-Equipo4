@@ -1,9 +1,9 @@
 # Plan de Trabajo, Issues y Pull Requests — Triada Equipo 4
 
 **Integrantes de la Triada (Equipo 4):**
-1. **Josue**
-2. **Luis**
-3. **Arantza**
+1. **Josue** (`@josuedelgadonieto`)
+2. **Luis** (`@OMagkral-Luis`)
+3. **Arantza** (`@ArantzaJQ`)
 
 Para que el tablero de **GitHub Projects**, el historial de **Commits**, los **Pull Requests** y la gráfica de contribuciones reflejen el trabajo equitativo de los 3 integrantes sobre la arquitectura base, se divide el proyecto en **9 Issues reales (3 por integrante)**.
 

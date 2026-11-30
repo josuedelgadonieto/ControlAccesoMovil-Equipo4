@@ -102,7 +102,7 @@ flet build apk
 
 ## 👥 Integrantes — Equipo 4 (Aplicación Móvil y Modelado UML)
 
-* **Josue Delgado Nieto**
-* **Luis**
-* **Arantza**
+* **Josue Delgado Nieto** (`@josuedelgadonieto`)
+* **Luis** (`@OMagkral-Luis`)
+* **Arantza** (`@ArantzaJQ`)
 
