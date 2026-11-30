@@ -23,7 +23,10 @@ En la carpeta [`uml/`](./uml/) se incluyen los 4 modelos en PlantUML (`.puml`), 
 4. **Diagrama UML de Actividad (`5 pts`):** [`uml/04_diagrama_actividad.puml`](./uml/04_diagrama_actividad.puml)
 5. **Paquete XMI 2.1 para Enterprise Architect:** [`uml/05_paquete_equipo4_ea_xmi.xml`](./uml/05_paquete_equipo4_ea_xmi.xml) (`Import Package from XMI...`).
 
-> 📄 **Coordinación con los demás equipos:** Consulta [`docs/contrato_integracion_equipos.md`](./docs/contrato_integracion_equipos.md) para los endpoints JSON (`GET /api/v1/pir/{puerta}` y `POST /api/v1/acceso`), migración SQL y unión de paquetes UML.
+> 📄 **Documentación clave para el equipo y otros subsistemas:**
+> - **Guía de Trazabilidad y Defensa Oral:** [`docs/trazabilidad_y_defensa.md`](./docs/trazabilidad_y_defensa.md) *(qué archivos de `ControlAccesoLocal` se reutilizaron y cómo defender cada clase POO)*.
+> - **Plan de Issues y PRs de la Triada (Josue, Luis y Arantza):** [`docs/plan_trabajo_triada.md`](./docs/plan_trabajo_triada.md).
+> - **Contrato de Integración con Servidor/BD/Hardware:** [`docs/contrato_integracion_equipos.md`](./docs/contrato_integracion_equipos.md).
 
 ---
 
@@ -94,3 +97,12 @@ python tests/test_poo_flujo.py -v
 ```bash
 flet build apk
 ```
+
+---
+
+## 👥 Integrantes — Equipo 4 (Aplicación Móvil y Modelado UML)
+
+* **Josue Delgado Nieto**
+* **Luis**
+* **Arantza**
+
