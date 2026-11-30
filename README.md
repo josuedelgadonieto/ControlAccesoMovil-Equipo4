@@ -1,108 +1,76 @@
-# Control de Acceso Móvil y Modelado UML — Equipo 4
+# Equipo 4 — Aplicación Móvil y Modelado UML (`ControlAccesoMovil-Equipo4`)
 
-Subsistema correspondiente al **Equipo 4 (Aplicación móvil y modelado UML)** del Proyecto Final Integrador. Recupera y adapta el diseño de interfaz, roles, códigos de estado y wireframes desarrollados durante el curso en `ControlAccesoLocal` para operar como una **aplicación móvil en red local para dos puertas (`PUERTA_EXTERIOR` y `PUERTA_INTERIOR`)**, bajo una arquitectura estrictamente **Orientada a Objetos (POO)**.
+Subsistema correspondiente a la **Triada 4 (Aplicación móvil y modelado UML)** del Proyecto Final Integrador de Control de Acceso en Red con dos puertas (**Puerta Exterior** y **Puerta Interior**).
 
----
-
-## 📋 Cumplimiento de la Rúbrica de Evaluación (Equipo 4)
-
-### 1. Aplicación Móvil (25 puntos)
-| Criterio | Puntos | Implementación en el repositorio |
-| :--- | :---: | :--- |
-| **Adaptación del diseño previo** | **5 pts** | `VistaAplicacionMovil` (`src/views/vista_movil.py`) conserva la paleta oficial (`#1a5490`, `#27ae60`, `#e74c3c`, `#f39c12`), tipografía y estados de los wireframes `01_presence_standby.png` al `10_system_error_result.png` alojados en `assets/wireframes/`. |
-| **Identificación y Selección de Puerta** | **5 pts** | `UsuarioSesion` captura Identificador, Contraseña (4 a 6 dígitos) y Rol (`general`, `technical`, `admin`), mientras `SolicitudAcceso` vincula explícitamente la petición a `PUERTA_EXTERIOR` o `PUERTA_INTERIOR`. |
-| **Habilitación por Sensor PIR** | **5 pts** | `ControladorAccesoMovil.verificar_sensor_pir()` consulta mediante `ServicioRedAcceso.consultar_presencia_pir(puerta)` si el sensor PIR detecta presencia. Sin presencia activa, la app permanece en `01_presence_standby.png` y bloquea el envío. |
-| **Comunicación en Red Local** | **5 pts** | La aplicación móvil **nunca decide permisos localmente ni acciona motores**. Empaqueta `SolicitudAcceso.serializar_json()`, lo envía por HTTP REST (`POST /api/v1/acceso`) y recibe `RespuestaSistema`. |
-| **Manejo de Errores y Estado Estable** | **5 pts** | Si el servidor no responde o vence el timeout (`2.0s`), `ServicioRedAcceso` captura la excepción sin colapsar, muestra `10_system_error_result.png` (`[!] ERROR DEL SISTEMA`) y tras **3.5 segundos** ejecuta `regresar_estado_estable()`. |
-
-### 2. Modelado UML (`04 - Aplicación móvil y UML`) (25 puntos)
-En la carpeta [`uml/`](./uml/) se incluyen los 4 modelos en PlantUML (`.puml`), el archivo XMI 2.1 importable directamente en Enterprise Architect y la guía paso a paso ([`uml/guia_enterprise_architect.md`](./uml/guia_enterprise_architect.md)):
-1. **Diagrama UML de Casos de Uso (`5 pts`):** [`uml/01_casos_de_uso.puml`](./uml/01_casos_de_uso.puml)
-2. **Diagrama UML de Clases (`10 pts`):** [`uml/02_diagrama_clases.puml`](./uml/02_diagrama_clases.puml) — coincide 1 a 1 con las 6 clases POO implementadas en `src/`.
-3. **Diagrama UML de Secuencia (`5 pts`):** [`uml/03_diagrama_secuencia.puml`](./uml/03_diagrama_secuencia.puml)
-4. **Diagrama UML de Actividad (`5 pts`):** [`uml/04_diagrama_actividad.puml`](./uml/04_diagrama_actividad.puml)
-5. **Paquete XMI 2.1 para Enterprise Architect:** [`uml/05_paquete_equipo4_ea_xmi.xml`](./uml/05_paquete_equipo4_ea_xmi.xml) (`Import Package from XMI...`).
-
-> 📄 **Documentación clave para el equipo y otros subsistemas:**
-> - **Guía de Trazabilidad y Defensa Oral:** [`docs/trazabilidad_y_defensa.md`](./docs/trazabilidad_y_defensa.md) *(qué archivos de `ControlAccesoLocal` se reutilizaron y cómo defender cada clase POO)*.
-> - **Plan de Issues y PRs de la Triada (Josue, Luis y Arantza):** [`docs/plan_trabajo_triada.md`](./docs/plan_trabajo_triada.md).
-> - **Contrato de Integración con Servidor/BD/Hardware:** [`docs/contrato_integracion_equipos.md`](./docs/contrato_integracion_equipos.md).
+> **Recuperación del trabajo previo (`C1`):** Este repositorio **no reconstruye la aplicación desde cero**. Recupera directamente la aplicación móvil nativa en **Android (Kotlin + Jetpack Compose + Retrofit + OkHttp + BiometricPrompt)**, los wireframes móviles (`wireframe/app/`) y la documentación de diseño (`documentacion/android_class_design.md` y `documentacion/mobile_api_contract.md`) desarrollados previamente en [`Gowrgie/ControlAccesoLocal`](https://github.com/Gowrgie/ControlAccesoLocal), para adaptarlos a la arquitectura final de dos puertas bajo una organización estrictamente **Orientada a Objetos (POO)**.
 
 ---
 
-## 🏛️ Estructura Orientada a Objetos del Proyecto
+## 📋 Rúbrica Oficial de Evaluación — Equipo 4 (PDF del Proyecto Final)
+
+### Checklist de la Triada (9 criterios × 5 puntos = 45 puntos)
+
+| ID | Criterio Oficial | Valor | Estado / Ubicación |
+| :---: | :--- | :---: | :--- |
+| **C1** | Se recuperó y adaptó la aplicación móvil desarrollada previamente | **5** | `app_movil/` recuperada de `Gowrgie/ControlAccesoLocal` + `wireframe/app/` |
+| **C2** | El usuario puede identificarse y realizar una solicitud de acceso desde la aplicación | **5** | ID + contraseña y biometría Android (`IdentificationScreen`, `RequestScreen` con 2 puertas) |
+| **C3** | La solicitud puede habilitarse de acuerdo con la detección de presencia realizada por el sistema | **5** | Consulta asíncrona de presencia PIR (`GET /presence`) por puerta seleccionada |
+| **C4** | La aplicación se comunica correctamente con el sistema y recibe autorización o rechazo | **5** | Comunicación HTTPS/HTTP vía Retrofit sin lógica de permisos en el cliente |
+| **C5** | La aplicación muestra correctamente resultados y condiciones de error y regresa a un estado estable | **5** | `ResultScreen` (autorizado, sin permiso, no reconocido, error técnico, expirado y retorno automático) |
+| **C6** | La implementación mantiene una organización orientada a objetos | **5** | Refactorización POO de `android_class_design.md`: `domain/`, `data/`, `viewmodel/`, `ui/` |
+| **C7** | Diagrama UML de casos de uso correspondiente con la aplicación final | **5** | Paquete `04 - Aplicación móvil y UML` en Enterprise Architect |
+| **C8** | Diagrama UML de clases correspondiente con las clases realmente implementadas | **5** | Correspondencia 1 a 1 verificada contra `app_movil/app/src/main/java/...` |
+| **C9** | Diagramas UML de secuencia y actividad de una operación completa de acceso | **5** | Operación completa (presencia PIR → solicitud → validación remota → resultado → estado estable) |
+| | **Total Checklist Triada 4** | **45** | *(+ 15% Integración general + 20% Reporte único + 20% Presentación y defensa)* |
+
+---
+
+## 🏛️ Principios de Arquitectura (Reglas del Proyecto Final)
+
+1. **Sin lógica de permisos ni simulaciones dentro de la app móvil:** La aplicación nunca decide permisos, nunca permite al usuario elegir su propio rol y nunca contiene catálogos de usuarios ni modos de simulación embebidos. El servidor/BD resuelve el rol y los permisos de puerta del usuario autenticado.
+2. **Servidor simulado externo y temporal:** Cualquier simulación utilizada para demostrar la app de forma independiente vive **fuera de `app_movil/`** y se elimina al pasar a la integración final con los Equipos 2 y 3.
+3. **Contrato de red acordado:** Se parte del contrato real [`documentacion/mobile_api_contract.md`](./documentacion/mobile_api_contract.md) (`POST /sessions`, `DELETE /sessions`, `POST /sessions/biometric/challenge`, `POST /sessions/biometric`, `GET /presence`, `POST /access-requests`, `GET /access-requests/{request_id}`). La extensión a dos puertas en [`documentacion/contrato_integracion_propuesto.md`](./documentacion/contrato_integracion_propuesto.md) es un borrador sujeto a acuerdo con los **Equipos 2 y 3**.
+
+---
+
+## 📂 Estructura del Repositorio
 
 ```text
 ControlAccesoMovil-Equipo4/
-├── assets/
-│   └── wireframes/                # Pantallas 01 a 10 + index.json recuperadas del curso
-├── src/
-│   ├── models/
-│   │   ├── usuario_sesion.py      # Clase UsuarioSesion
-│   │   ├── solicitud_acceso.py    # Clase SolicitudAcceso
-│   │   └── respuesta_sistema.py   # Clase RespuestaSistema
-│   ├── services/
-│   │   └── servicio_red.py        # Clase ServicioRedAcceso (Cliente HTTP REST)
-│   ├── controllers/
-│   │   └── controlador_acceso.py  # Clase ControladorAccesoMovil
-│   └── views/
-│       └── vista_movil.py         # Clase VistaAplicacionMovil (UI en Flet)
-├── mock_server/
-│   └── servidor_simulado.py       # Servidor HTTP local para demostración independiente
-├── tests/
-│   └── test_poo_flujo.py          # Pruebas unitarias y de integración JSON/Red
-├── uml/                           # Diagramas UML (Paquete 04 - Aplicación móvil y UML)
-│   ├── 01_casos_de_uso.puml
-│   ├── 02_diagrama_clases.puml
-│   ├── 03_diagrama_secuencia.puml
-│   ├── 04_diagrama_actividad.puml
-│   └── guia_enterprise_architect.md
-├── main.py                        # Punto de entrada Flet (Desktop / Web / Android APK)
-├── pyproject.toml                 # Configuración oficial para `flet build apk`
-└── requirements.txt
+├── app_movil/                         # Aplicación Android nativa recuperada (Kotlin + Jetpack Compose + Gradle)
+├── wireframe/
+│   └── app/                           # Wireframes originales de la app móvil (01, 02, 03)
+├── documentacion/
+│   ├── android_class_design.md        # Diseño POO recuperado del proyecto previo
+│   ├── mobile_api_contract.md         # Contrato OpenAPI HTTPS original de la Raspberry Pi
+│   ├── mobile_security.md             # Especificación TLS, sesiones Bearer y biometría Keystore
+│   ├── contrato_integracion_propuesto.md # Propuesta de extensión a 2 puertas para acordar con Equipos 2 y 3
+│   ├── uml_classes.md                 # Base UML de clases previa
+│   ├── uml_sequence_app.md            # Base UML de secuencia previa
+│   └── uml_use_cases.md               # Base UML de casos de uso previa
+├── diagramas/
+│   └── android_proposed_class_diagram.md # Diagrama POO objetivo (AccesoViewModel + RepositorioAcceso)
+└── .github/
+    ├── workflows/build-apk.yml        # Compilación CI nativa con Gradle y pruebas JUnit
+    ├── ISSUE_TEMPLATE/
+    └── PULL_REQUEST_TEMPLATE.md
 ```
 
 ---
 
-## 🚀 Ejecución Rápida y Demostración
+## 🚀 Compilación y Pruebas
 
-### 1. Instalar dependencias
+### Pruebas unitarias y compilación local del `.apk` (Android Studio / Gradle)
 ```bash
-pip install -r requirements.txt
+cd app_movil
+./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
-
-### 2. Ejecutar la aplicación móvil en escritorio / simulador
-```bash
-flet run main.py
-```
-> La aplicación cuenta con un botón **"Config / Simular"** en la esquina superior derecha que permite:
-> - Conmutar entre **Modo Simulación Integrado** y **Modo Red LAN Real (HTTP REST)**.
-> - Activar o desactivar la presencia del **Sensor PIR** para `Puerta Exterior` y `Puerta Interior`.
-> - Forzar escenarios de respuesta (`Autorizado [07]`, `Sin Permiso [08]`, `No Reconocido [09]`, `Error de Red / Timeout [10]`).
-
-### 3. Ejecutar el Servidor Simulado de Red Local (Opcional)
-Para probar peticiones HTTP reales en `http://127.0.0.1:8000`:
-```bash
-python mock_server/servidor_simulado.py
-```
-
-### 4. Ejecutar las pruebas automatizadas POO
-```bash
-python tests/test_poo_flujo.py -v
-```
-
-### 5. Compilar o descargar el instalador Android (`.apk`)
-* **En la nube (sin instalar Android Studio ni Flutter):** Cada `git push` a `main` ejecuta el flujo [`.github/workflows/build-apk.yml`](./.github/workflows/build-apk.yml) en **GitHub Actions** y genera el artefacto descargable `ControlAccesoMovil-Equipo4-APK` con permiso `usesCleartextTraffic` habilitado para red local Wi-Fi.
-* **De forma local (con Flutter 3.27.4+ y Android SDK):**
-```bash
-flet build apk
-```
+El instalador generado queda en `app_movil/app/build/outputs/apk/debug/app-debug.apk` y también se compila automáticamente en cada Pull Request y push a `main` mediante **GitHub Actions** (artefacto `ControlAccesoMovil-Equipo4-APK`).
 
 ---
 
-## 👥 Integrantes — Equipo 4 (Aplicación Móvil y Modelado UML)
+## 👥 Integrantes — Triada Equipo 4
 
 * **Josue Delgado Nieto** (`@josuedelgadonieto`)
 * **Luis** (`@OMagkral-Luis`)
 * **Arantza** (`@ArantzaJQ`)
-
