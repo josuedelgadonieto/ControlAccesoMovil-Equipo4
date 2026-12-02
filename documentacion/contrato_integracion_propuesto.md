@@ -41,3 +41,23 @@ Para extender el contrato anterior a la maqueta de antecámara con **2 nodos Ras
 - [ ] Confirmar con Equipo 2 y Equipo 3 si la app se conectará por **Alternativa A** (Servidor Central) o **Alternativa B** (cada Nodo Raspberry Pi).
 - [ ] Confirmar nombres de host mDNS (`raspberrypi.local`, `nodo-exterior.local`, `nodo-interior.local`) o IPs fijas y certificados TLS en la red local de demostración.
 - [ ] Confirmar que `POST /sessions` no requiere envío de rol y que la respuesta final mantiene los códigos `autorizado`, `sin_permiso`, `no_reconocido`, `error_sistema` y `expired`.
+- [ ] Confirmar quién emite el certificado TLS de cada host y cómo se entrega a la app (hoy `network_security_config.xml` solo confía en el certificado de la Raspberry del proyecto anterior).
+- [ ] Confirmar qué pasa con la biometría del celular: si el servidor real verificará la firma (`POST /sessions/biometric`) o si en el proyecto final solo se usa ID y clave.
+
+> Mientras no haya respuesta por escrito de los Equipos 2 y 3, la app se prueba contra el servidor simulado de la sección 4. El acuerdo final se registra en este documento, con fecha y la confirmación de cada equipo.
+
+---
+
+## 4. Servidor Simulado para Pruebas Independientes (temporal)
+
+[`mock_server/servidor_simulado.py`](../mock_server/servidor_simulado.py) implementa **las dos alternativas** para no frenar el desarrollo mientras se decide la topología:
+
+| Alternativa | Comando |
+| :--- | :--- |
+| **A** — Servidor central, `?door=` / `"door"` | `python mock_server/servidor_simulado.py --modo central --puerto 8000` |
+| **B** — Un nodo por puerta | `--modo nodo --puerta exterior --puerto 8001` y `--modo nodo --puerta interior --puerto 8002` |
+
+- Respeta los códigos, la máquina de estados (`busy`, `pending`, `complete`, `expired`), el UUID idempotente (`409`) y la sesión de 10 minutos del contrato original.
+- Los permisos por puerta los decide el servidor simulado, nunca la app.
+- Permite forzar presencia, resultados y fallos `429`/`503` desde `/_sim/` para demostrar C3 y C5.
+- Se elimina en la integración final, como pide el PDF. El procedimiento está en [`mock_server/README.md`](../mock_server/README.md#eliminación-en-la-integración-final).
