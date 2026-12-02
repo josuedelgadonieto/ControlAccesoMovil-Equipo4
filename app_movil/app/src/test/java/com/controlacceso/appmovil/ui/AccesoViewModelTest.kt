@@ -9,6 +9,7 @@ import com.controlacceso.appmovil.domain.ResultadoOperacion
 import com.controlacceso.appmovil.domain.SesionMovil
 import com.controlacceso.appmovil.domain.SolicitudAcceso
 import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -93,8 +94,20 @@ class AccesoViewModelTest {
 
     @After
     fun limpiar() {
-        vm.volverAEspera()
         Dispatchers.resetMain()
+    }
+
+    /**
+     * El sondeo de presencia es un ciclo infinito en viewModelScope. Se cancela al final de
+     * cada prueba (volverAEspera) para que runTest no quede esperando tareas pendientes.
+     */
+    private fun prueba(cuerpo: suspend TestScope.() -> Unit) = runTest(timeout = 10.seconds) {
+        try {
+            cuerpo()
+        } finally {
+            vm.volverAEspera()
+            runCurrent()
+        }
     }
 
     private fun TestScope.avanzar(ms: Long) {
@@ -115,7 +128,7 @@ class AccesoViewModelTest {
     // ---------- Identificación ----------
 
     @Test
-    fun `inicio de sesion exitoso pasa a solicitud y consulta el PIR de la puerta elegida`() = runTest {
+    fun `inicio de sesion exitoso pasa a solicitud y consulta el PIR de la puerta elegida`() = prueba {
         entrarConPresencia(PuertaAcceso.INTERIOR)
 
         val estado = vm.estado.value
@@ -126,7 +139,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `datos vacios no llaman al servidor`() = runTest {
+    fun `datos vacios no llaman al servidor`() = prueba {
         vm.iniciarSesion("  ", "")
         runCurrent()
 
@@ -136,7 +149,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `clave incorrecta se queda en identificacion`() = runTest {
+    fun `clave incorrecta se queda en identificacion`() = prueba {
         repositorio.respuestaSesion = ResultadoOperacion.RechazoControlado(401, "credenciales")
         vm.iniciarSesion("1112", "000000")
         runCurrent()
@@ -149,7 +162,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `falla de red al iniciar sesion no se confunde con clave incorrecta`() = runTest {
+    fun `falla de red al iniciar sesion no se confunde con clave incorrecta`() = prueba {
         repositorio.respuestaSesion = ResultadoOperacion.FalloTecnico("timeout", reintentable = true)
         vm.iniciarSesion("1112", "112233")
         runCurrent()
@@ -158,7 +171,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `biometria firma el reto y abre sesion`() = runTest {
+    fun `biometria firma el reto y abre sesion`() = prueba {
         vm.iniciarSesionBiometrica("cred-1") { reto -> "firma-de-$reto" }
         runCurrent()
 
@@ -167,7 +180,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `biometria cancelada no abre sesion`() = runTest {
+    fun `biometria cancelada no abre sesion`() = prueba {
         vm.iniciarSesionBiometrica("cred-1") { null }
         runCurrent()
 
@@ -179,7 +192,7 @@ class AccesoViewModelTest {
     // ---------- Presencia y puerta ----------
 
     @Test
-    fun `sin presencia en el PIR no se puede solicitar acceso`() = runTest {
+    fun `sin presencia en el PIR no se puede solicitar acceso`() = prueba {
         repositorio.presencia = { ResultadoOperacion.Exito(EstadoPresencia.Inactiva(it)) }
         entrarConPresencia()
 
@@ -191,7 +204,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `cambiar de puerta consulta el PIR de la nueva puerta`() = runTest {
+    fun `cambiar de puerta consulta el PIR de la nueva puerta`() = prueba {
         entrarConPresencia(PuertaAcceso.EXTERIOR)
 
         vm.seleccionarPuerta(PuertaAcceso.INTERIOR)
@@ -205,7 +218,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `el sondeo de presencia se repite cada segundo`() = runTest {
+    fun `el sondeo de presencia se repite cada segundo`() = prueba {
         entrarConPresencia()
         avanzar(3_000)
 
@@ -213,7 +226,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `sesion vencida durante el sondeo regresa a identificacion`() = runTest {
+    fun `sesion vencida durante el sondeo regresa a identificacion`() = prueba {
         repositorio.presencia = { ResultadoOperacion.SesionInvalida("401") }
         entrarConPresencia()
 
@@ -224,7 +237,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `PIR no disponible muestra presencia desconocida`() = runTest {
+    fun `PIR no disponible muestra presencia desconocida`() = prueba {
         repositorio.presencia = { ResultadoOperacion.FalloTecnico("503") }
         entrarConPresencia()
 
@@ -235,7 +248,7 @@ class AccesoViewModelTest {
     // ---------- Solicitud y resultado ----------
 
     @Test
-    fun `flujo autorizado usa el mismo UUID y la misma puerta en envio y consultas`() = runTest {
+    fun `flujo autorizado usa el mismo UUID y la misma puerta en envio y consultas`() = prueba {
         repositorio.respuestasConsulta.addLast(
             ResultadoOperacion.Exito(SolicitudAcceso(ID_FIJO, PuertaAcceso.INTERIOR, EstadoSolicitud.OCUPADA))
         )
@@ -256,7 +269,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `al solicitar acceso se detiene el sondeo de presencia`() = runTest {
+    fun `al solicitar acceso se detiene el sondeo de presencia`() = prueba {
         repositorio.respuestasConsulta.addLast(completa(ResultadoAcceso.AUTORIZADO))
         entrarConPresencia()
         vm.solicitarAcceso()
@@ -268,7 +281,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `dictamen sin_permiso del sistema se muestra tal cual`() = runTest {
+    fun `dictamen sin_permiso del sistema se muestra tal cual`() = prueba {
         repositorio.respuestasConsulta.addLast(completa(ResultadoAcceso.SIN_PERMISO))
         entrarConPresencia()
         vm.solicitarAcceso()
@@ -278,7 +291,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `completa sin dictamen se trata como falla tecnica y no como rechazo`() = runTest {
+    fun `completa sin dictamen se trata como falla tecnica y no como rechazo`() = prueba {
         repositorio.respuestasConsulta.addLast(
             ResultadoOperacion.Exito(SolicitudAcceso(ID_FIJO, PuertaAcceso.EXTERIOR, EstadoSolicitud.COMPLETADA, null))
         )
@@ -290,7 +303,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `falla tecnica al enviar es error_sistema y se reconsulta con el mismo UUID`() = runTest {
+    fun `falla tecnica al enviar es error_sistema y se reconsulta con el mismo UUID`() = prueba {
         repositorio.respuestaEnvio = { _, _ -> ResultadoOperacion.FalloTecnico("503") }
         entrarConPresencia()
         vm.solicitarAcceso()
@@ -312,7 +325,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `respeta Retry-After al consultar el estado`() = runTest {
+    fun `respeta Retry-After al consultar el estado`() = prueba {
         repositorio.respuestasConsulta.addLast(ResultadoOperacion.LimiteExcedido(esperarSegundos = 3))
         repositorio.respuestasConsulta.addLast(completa(ResultadoAcceso.AUTORIZADO))
         entrarConPresencia()
@@ -328,7 +341,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `falla de red reintentable sigue consultando sin mostrar error`() = runTest {
+    fun `falla de red reintentable sigue consultando sin mostrar error`() = prueba {
         repositorio.respuestasConsulta.addLast(ResultadoOperacion.FalloTecnico("IOException", reintentable = true))
         repositorio.respuestasConsulta.addLast(completa(ResultadoAcceso.NO_RECONOCIDO))
         entrarConPresencia()
@@ -341,7 +354,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `tiempo agotado permite reconsultar la misma solicitud`() = runTest {
+    fun `tiempo agotado permite reconsultar la misma solicitud`() = prueba {
         entrarConPresencia()
         vm.solicitarAcceso()
         runCurrent()
@@ -361,7 +374,7 @@ class AccesoViewModelTest {
     }
 
     @Test
-    fun `solicitud expirada se informa sin dictamen`() = runTest {
+    fun `solicitud expirada se informa sin dictamen`() = prueba {
         repositorio.respuestasConsulta.addLast(
             ResultadoOperacion.Exito(SolicitudAcceso(ID_FIJO, PuertaAcceso.EXTERIOR, EstadoSolicitud.EXPIRADA))
         )
@@ -378,7 +391,7 @@ class AccesoViewModelTest {
     // ---------- Retorno a estado estable ----------
 
     @Test
-    fun `volver a espera limpia el estado y cierra la sesion en el servidor`() = runTest {
+    fun `volver a espera limpia el estado y cierra la sesion en el servidor`() = prueba {
         repositorio.respuestasConsulta.addLast(completa(ResultadoAcceso.AUTORIZADO))
         entrarConPresencia(PuertaAcceso.INTERIOR)
         vm.solicitarAcceso()
