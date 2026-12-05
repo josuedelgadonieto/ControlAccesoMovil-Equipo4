@@ -1,97 +1,160 @@
-# Propuesta de Extensión del Contrato API a Dos Puertas (Borrador para Acordar con Equipos 2 y 3)
+# Mobile App Integration Proposal (Team 4 ↔ Teams 1, 2 and 3)
 
-> **Estado:** ⚠️ **BORRADOR PENDIENTE DE VALIDACIÓN CON EQUIPO 2 (Nodos Raspberry Pi) Y EQUIPO 3 (Servidor Central).**
-> Ninguna ruta nueva es definitiva hasta acordarla formalmente con las triadas responsables de los nodos y el servidor.
+> **Status:** 🟡 **Proposal, pending agreement.** Nothing here is final until each team confirms it.
+> Last updated: 2026-12-05. Agreements are recorded in [section 5](#5-agreements-log) with date and team.
+>
+> **Teams 1, 2 and 3: your part is in [section 3](#3-what-we-need-from-each-team).**
 
 ---
 
-## 1. Base Oficial Recuperada (`documentacion/mobile_api_contract.md`)
+## 1. Where the app stands today
 
-La aplicación móvil nativa recuperada (`app_movil/`) ya implementa el contrato HTTPS de `Gowrgie/ControlAccesoLocal` sobre `https://raspberrypi.local:8000/`:
+The Android app (Kotlin, Jetpack Compose) already supports **two doors** (`EXTERIOR` / `INTERIOR`):
 
-| Operación | Endpoint actual | Notas |
+- Log in, pick a door, request access only when presence is detected, show the result and return to idle (logs out).
+- Understands **both** result vocabularies: the server's decision (`authorized`, `no permission`, `not recognized`, `system error`) and the node's physical outcome (`door opened`, `interlock blocked`, `no presence`, `opening failed`).
+- The app **never** decides permissions and **never** controls motors (project rule).
+- Until the real integration, it is tested against our [mock server](../mock_server/README.md), which also simulates the interlock. The mock is removed at final integration.
+
+What we know of the other teams (checked 2026-12-05):
+
+| Team | Repo | What is ready |
 | :--- | :--- | :--- |
-| Inicio de sesión (ID + clave y vínculo biométrico opcional) | `POST /sessions` | El usuario **NO** envía rol; el servidor lo resuelve desde MySQL. |
-| Reto biométrico (Android Keystore P-256) | `POST /sessions/biometric/challenge` | Reto de un solo uso válido 60 s. |
-| Inicio de sesión biométrico | `POST /sessions/biometric` | Firma ECDSA SHA-256 validada por el servidor. |
-| Cierre de sesión (retorno a estado estable) | `DELETE /sessions` | Revoca Bearer token (`204 No Content`). |
-| Consulta de sensor PIR | `GET /presence` | Devuelve `{"present": true|false}`. |
-| Envío de solicitud de acceso | `POST /access-requests` | Cuerpo `{"request_id": "<uuid>"}` → `202 Accepted`. |
-| Consulta de resultado de solicitud | `GET /access-requests/{request_id}` | Devuelve `state` (`pending|busy|complete|expired`) y `result` (`autorizado|sin_permiso|no_reconocido|error_sistema`). |
+| 1 — Mock-up and interlock | [ZubScale/equipo1-Maqueta-e-interbloqueo](https://github.com/ZubScale/equipo1-Maqueta-e-interbloqueo) | Interlock, one PIR inside the airlock, interior door requires presence, alarm, sounds. No network API (not needed if it runs inside the node). |
+| 2 — Door nodes | [GustavoNCC/Proyecto-Final-CASE](https://github.com/GustavoNCC/Proyecto-Final-CASE) | Repo still empty. Agreed "API contract v1" with Team 3 (we have not seen the document). |
+| 3 — Central server | [Gowrgie/CentralServerInformationManagement](https://github.com/Gowrgie/CentralServerInformationManagement) | Node API v1 (`/api/v1/access-requests`, `/api/v1/events/sync`, node tokens, TLS 8443) and mobile routes `/auth/login`, `/access/mobile`. |
 
 ---
 
-## 2. Alternativas a Acordar con Equipos 2 y 3 para Soportar Dos Puertas (`exterior` e `interior`)
+## 2. Proposed flow: we follow Team 3's design
 
-Para extender el contrato anterior a la maqueta de antecámara con **2 nodos Raspberry Pi** (Equipo 2) y **1 Servidor Central** (Equipo 3), proponemos acordar **una** de estas dos topologías:
+We adopt the flow Team 3 already designed in
+[`diagrams/BPMN-Access-Request.md`](https://github.com/Gowrgie/CentralServerInformationManagement/blob/main/diagrams/BPMN-Access-Request.md):
+**the app talks to the central server, and the server notifies the door node.**
+The app adapts to Team 3's routes (issue #8). We only ask for what the app needs to meet the rubric.
 
-### Alternativa A — La app móvil habla con el Servidor Central (un solo host) especificando la puerta
-* `GET /presence?door=exterior` (o `interior`) → el servidor responde el estado del PIR reportado por el nodo correspondiente.
-* `POST /access-requests` con cuerpo `{"request_id": "<uuid>", "door": "exterior" | "interior"}` → el servidor valida permisos diferenciados por puerta e interbloqueo antes de ordenar la apertura al nodo correspondiente.
+```
+ App ──(1) POST /auth/login {identifier} ─────────────────▶ Central server (Team 3)
+     ◀──────────────── sessionToken ─────────────────────────
 
-### Alternativa B — La app móvil habla con el Nodo Raspberry Pi de la puerta elegida (dos hosts locales)
-* El selector de puerta en `RequestScreen` elige el destino de red:
-  * **Puerta Exterior:** `https://nodo-exterior.local:8000/` (o IP acordada con Equipo 2)
-  * **Puerta Interior:** `https://nodo-interior.local:8000/` (o IP acordada con Equipo 2)
-* Se conservan **exactamente los mismos endpoints sin cambios** (`GET /presence`, `POST /access-requests`, `GET /access-requests/{request_id}`), y cada Raspberry Pi consulta la autorización al Servidor Central (Equipo 3).
+ App ──(2) presence of the selected door ─────────────────▶ Central server ◀── node reports PIR (Team 2 / Team 1)
+     ◀──────────────── present: true | false ────────────────
 
----
+ App ──(3) POST /access/mobile {sessionToken, door, requestId} ─▶ Central server
+                                                                   │ decides permission
+                                                                   ├─(4) authorized → notifies the door node (Team 2)
+                                                                   │        node checks interlock, opens or blocks (Team 1)
+                                                                   │◀─(5) node reports the physical outcome
+ App ──(6) GET request status by requestId ───────────────────▶ │
+     ◀──────── final result: door opened / no permission / interlock blocked / no presence / ...
+```
 
-## 3. Puntos de Validación Pendientes con Equipos 2 y 3
-- [ ] Confirmar con Equipo 2 y Equipo 3 si la app se conectará por **Alternativa A** (Servidor Central) o **Alternativa B** (cada Nodo Raspberry Pi).
-- [ ] Confirmar nombres de host mDNS (`raspberrypi.local`, `nodo-exterior.local`, `nodo-interior.local`) o IPs fijas y certificados TLS en la red local de demostración.
-- [ ] Confirmar que `POST /sessions` no requiere envío de rol y que la respuesta final mantiene los códigos `autorizado`, `sin_permiso`, `no_reconocido`, `error_sistema` y `expired`.
-- [ ] Confirmar quién emite el certificado TLS de cada host y cómo se entrega a la app (hoy `network_security_config.xml` solo confía en el certificado de la Raspberry del proyecto anterior).
-- [ ] Confirmar qué pasa con la biometría del celular: si el servidor real verificará la firma (`POST /sessions/biometric`) o si en el proyecto final solo se usa ID y clave.
+What the app changes (Team 4, issue #8):
 
-> Mientras no haya respuesta por escrito de los Equipos 2 y 3, la app se prueba contra el servidor simulado de la sección 4. El acuerdo final se registra en este documento, con fecha y la confirmación de cada equipo.
-
----
-
-## 3.1 Propuesta recibida del Equipo 3 (5 dic 2026) y observaciones del Equipo 4
-
-El Equipo 3 compartió su *Guía de Integración — API del Servidor Central* y `server/api.py` ([Gowrgie/CentralServerInformationManagement](https://github.com/Gowrgie/CentralServerInformationManagement)). Indicaron que es lo planeado y que puede cambiar.
-
-**Lo que proponen para la app:**
-
-| Ruta | Petición | Respuesta |
-| :--- | :--- | :--- |
-| `POST /auth/login` | `{"identifier": "user-123"}` | `{"sessionToken": "..."}` (vence en 8 h) o `401` |
-| `POST /access/mobile` | `{"sessionToken": "...", "door": "EXTERIOR" \| "INTERIOR"}` | `{"door": "...", "result": "authorized" \| "no permission" \| "not recognized" \| "system error"}` |
-
-Su contrato con el Equipo 2 (`server/contract.py`) ya define `accessMethod: "mobile"` y los resultados físicos `interlock blocked`, `no presence`, `opening failed` y `door opened`, que los nodos reportan en `/api/v1/events/sync`.
-
-**Qué ya adaptó la app sin esperar el acuerdo:**
-- `ResultadoAcceso.desdeCodigo` acepta los dos vocabularios (`autorizado` / `authorized`, etc.) y agrega `BLOQUEADO_INTERBLOQUEO`, `SIN_PRESENCIA` y `FALLA_APERTURA`.
-- `PuertaAcceso.desdeCodigo` ya ignora mayúsculas (`EXTERIOR` / `exterior`).
-- El servidor simulado simula el interbloqueo (`/_sim/puerta`).
-
-**Observaciones para acordar con los Equipos 2 y 3:**
-
-| # | Observación | Por qué importa | Propuesta |
-| :---: | :--- | :--- | :--- |
-| 1 | Con `/access/mobile` el resultado solo regresa a la app: **ningún nodo se entera de que debe abrir la puerta**. | El PDF pide que la solicitud de la app sea recibida por el nodo "como otro medio de acceso" (criterio del Equipo 2) y que el nodo active motor, LEDs y bocina. | La app inicia sesión en el servidor, pero envía la solicitud **al nodo de la puerta**. El nodo la reenvía al servidor por `/api/v1/access-requests` con `accessMethod: "mobile"`, abre la puerta y contesta a la app (Alternativa B). Si prefieren la A, el servidor debe avisar al nodo. |
-| 2 | **No hay ruta de presencia PIR.** | Criterio C3: la solicitud se habilita según la presencia detectada por el sistema. | `GET /presence` en el nodo de cada puerta (o en el servidor, si los nodos se la reportan). |
-| 3 | `authorized` no garantiza que la puerta se abrió. | Con la otra puerta abierta, la app diría "autorizado" y la puerta seguiría cerrada. | Que la app reciba también `interlock blocked`, `no presence`, `opening failed` o `door opened`. |
-| 4 | El login solo pide `identifier`. | Cualquiera que conozca un identificador entra como esa persona. | Pedir también clave o PIN, o mantener el reto biométrico firmado del contrato original. |
-| 5 | Un token vencido responde `200` con `not recognized`. | La app no distingue "sesión vencida" (volver a iniciar sesión) de "usuario no reconocido". | Responder `401` si el token es inválido o venció. |
-| 6 | `/access/mobile` no lleva `requestId`. | Si se pierde la respuesta y la app reintenta, se registra (o abre) dos veces. | Agregar `requestId` (UUID), igual que en la ruta de los nodos. |
-| 7 | No hay ruta para cerrar sesión. | El retorno a estado estable (C5) revoca la sesión. `end_session` ya existe en `server/sessions.py`. | `POST /auth/logout`. |
-| 8 | HTTP en el puerto 8000. | Credenciales y token viajarían en claro por la red. | TLS (8443) como ya planean para los nodos, y entregar el certificado al Equipo 4. |
-| 9 | Rutas de la app sin versión y token en el cuerpo. | Detalles de consistencia con `/api/v1/...` de los nodos. | `/api/v1/mobile/...` y token en `Authorization: Bearer`. |
-
----
-
-## 4. Servidor Simulado para Pruebas Independientes (temporal)
-
-[`mock_server/servidor_simulado.py`](../mock_server/servidor_simulado.py) implementa **las dos alternativas** para no frenar el desarrollo mientras se decide la topología:
-
-| Alternativa | Comando |
+| Today (recovered app) | After adapting |
 | :--- | :--- |
-| **A** — Servidor central, `?door=` / `"door"` | `python mock_server/servidor_simulado.py --modo central --puerto 8000` |
-| **B** — Un nodo por puerta | `--modo nodo --puerta exterior --puerto 8001` y `--modo nodo --puerta interior --puerto 8002` |
+| `POST /sessions` (ID + password) | `POST /auth/login` (`identifier`) |
+| `POST /access-requests` + `GET /access-requests/{id}` | `POST /access/mobile` (+ status route, see 3.2) |
+| `GET /presence` on the Raspberry Pi | Presence route agreed with Teams 2 and 3 (3.3) |
+| `DELETE /sessions` | `POST /auth/logout` if added (3.5); otherwise the app only discards the token |
+| Biometric challenge signed by the server | Local biometric unlock only, unless Team 3 adds it (not required by the rubric) |
+| Spanish result codes | Contract vocabulary (already supported) |
 
-- Respeta los códigos, la máquina de estados (`busy`, `pending`, `complete`, `expired`), el UUID idempotente (`409`) y la sesión de 10 minutos del contrato original.
-- Los permisos por puerta los decide el servidor simulado, nunca la app.
-- Permite forzar presencia, resultados y fallos `429`/`503` desde `/_sim/` para demostrar C3 y C5.
-- Se elimina en la integración final, como pide el PDF. El procedimiento está en [`mock_server/README.md`](../mock_server/README.md#eliminación-en-la-integración-final).
+---
+
+## 3. What we need from each team
+
+### Team 3 — Central server
+
+| # | Request | Why |
+| :---: | :--- | :--- |
+| 3.1 | **Notify the door node after a grant**, as in your BPMN ("Return grant and notify the target door node"). Agree with Team 2 how (node endpoint or node polling). | Without it the door never opens from the app. It is already part of your design. |
+| 3.2 | Accept a `requestId` in `/access/mobile` and add a route to **read the request status** (e.g. `GET /access/mobile/{requestId}`) that returns the physical outcome once the node reports it. | The app must show if the door really opened or the interlock blocked it. |
+| 3.3 | **Presence per door** for the app (e.g. `GET /presence?door=EXTERIOR`), from what the nodes report. | Criterion C3: the app enables the request only when presence is detected. |
+| 3.4 | Invalid or expired session → **`401`**; database failure → **`503`** (as in node routes). | The app must know when to log in again. Sessions live in memory and are lost on restart. |
+| 3.5 | *(Nice to have)* `POST /auth/logout` (`end_session` already exists). | Return to idle (C5) closes the session. |
+| 3.6 | Share the self-signed certificate of port 8443 and the server IP for the demo. | The app only trusts certificates it ships with. |
+| 3.7 | *(Question)* Login asks only for `identifier`. Add a password or PIN? | Anyone who knows an identifier could log in as that user. |
+
+### Team 2 — Door nodes
+
+| # | Request | Why |
+| :---: | :--- | :--- |
+| 2.1 | Agree with Team 3 how the server **notifies the node** of a mobile grant (3.1). | The node is who opens the door. |
+| 2.2 | Report the **physical outcome** of that request to the server right away (with its `requestId`), not only in the later sync. | The app reads it from the server (3.2). |
+| 2.3 | Report the **PIR presence** of each door to the server (3.3). | Criterion C3. |
+| 2.4 | Translate mock-up outcomes to the contract vocabulary (`BLOQUEADO_INTERBLOQUEO` → `interlock blocked`, etc.). | The app and the server use the contract vocabulary. |
+| 2.5 | Share the contract v1 document agreed with Team 3. | Your repo is empty; we want to stay consistent with it. |
+
+### Team 1 — Mock-up and interlock
+
+| # | Question | Why |
+| :---: | :--- | :--- |
+| 1.1 | The only PIR is inside the airlock. How is presence **in front of the exterior door** detected? | The app must enable the request only when someone is at that door (C3). |
+| 1.2 | `BLOQUEADO_ALARMA` is not in contract v1. How should it be reported? | It must be added to the contract so the app can show it. |
+| 1.3 | Does the mock-up run on the same Raspberry Pi as the Team 2 node, or do they talk over the network? | Defines where the outcome comes from. |
+
+---
+
+## 4. Result vocabulary
+
+| Contract v1 (wire) | Produced by | Mock-up (Team 1) | App (`ResultadoAcceso`) | Shown to the user |
+| :--- | :--- | :--- | :--- | :--- |
+| `authorized` / `door opened` | server / node | door opens | `AUTORIZADO` | Access granted |
+| `no permission` | server | — | `SIN_PERMISO` | No permission for this door |
+| `not recognized` | server | — | `NO_RECONOCIDO` | Could not identify you |
+| `system error` | server | — | `ERROR_SISTEMA` | System error, try again |
+| `interlock blocked` | node | `BLOQUEADO_INTERBLOQUEO` | `BLOQUEADO_INTERBLOQUEO` | The other door is open |
+| `no presence` | node | `BLOQUEADO_SIN_PRESENCIA` | `SIN_PRESENCIA` | Nobody detected at the door |
+| `opening failed` | node | — | `FALLA_APERTURA` | Door could not open |
+| *(missing)* | node | `BLOQUEADO_ALARMA` | *(pending, see 1.2)* | — |
+
+App names will change to English in issue #20 (glossary in [`glossary.md`](./glossary.md)); wire codes do not change.
+
+---
+
+## 5. Agreements log
+
+| Date | Topic | Agreement | Confirmed by |
+| :--- | :--- | :--- | :--- |
+| 2026-12-05 | Team 3 proposal received (`/auth/login`, `/access/mobile`) | App already accepts its vocabulary and door codes. | Team 4 |
+| 2026-12-05 | Flow | Team 4 adopts Team 3's BPMN flow (app → server → node). | Team 4 |
+| — | Server → node notification | *pending* | Teams 2, 3 |
+| — | Presence source per door | *pending* | Teams 1, 2, 3 |
+| — | Server IP and certificate | *pending* | Team 3 |
+
+Pending:
+
+- [ ] Server notifies the node (3.1, 2.1)
+- [ ] Request status with physical outcome (3.2, 2.2)
+- [ ] Presence per door (3.3, 2.3, 1.1)
+- [ ] `401` / `503` / logout (3.4, 3.5)
+- [ ] Alarm result in the contract (1.2)
+- [ ] Certificate and IP (3.6)
+- [ ] Contract v1 document received (2.5)
+
+---
+
+## Appendix A — Original contract of the recovered app
+
+The app recovered from [Gowrgie/ControlAccesoLocal](https://github.com/Gowrgie/ControlAccesoLocal) (one Raspberry Pi, one door) uses [`mobile_api_contract.md`](./mobile_api_contract.md). It is the API the current `ApiService.kt` still calls; issue #8 replaces it with the agreed one.
+
+| Operation | Route |
+| :--- | :--- |
+| Log in (ID + password, optional biometric key) | `POST /sessions` |
+| Biometric challenge / login | `POST /sessions/biometric/challenge`, `POST /sessions/biometric` |
+| Log out | `DELETE /sessions` |
+| Presence (PIR) | `GET /presence` → `{"present": true\|false}` |
+| Access request | `POST /access-requests` `{"request_id": "<uuid>"}` → `202` |
+| Request status | `GET /access-requests/{request_id}` → `state` + `result` |
+
+## Appendix B — Mock server
+
+[`mock_server/servidor_simulado.py`](../mock_server/servidor_simulado.py) implements both topologies so the app can be developed without the other teams:
+
+| Mode | Command |
+| :--- | :--- |
+| Central server (`door` in the request) | `python mock_server/servidor_simulado.py --modo central --puerto 8000` |
+| One node per door | `--modo nodo --puerta exterior --puerto 8001` and `--modo nodo --puerta interior --puerto 8002` |
+
+It simulates presence, the interlock (`/_sim/puerta`), physical outcomes and `429`/`503` failures from `/_sim/`. Permissions are decided by the mock, never by the app. It is removed at final integration ([procedure](../mock_server/README.md#eliminación-en-la-integración-final)).
