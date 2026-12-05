@@ -89,4 +89,37 @@ class DomainModelsTest {
         assertEquals(ResultadoAcceso.ERROR_SISTEMA, ResultadoAcceso.desdeCodigo("error_sistema"))
         assertNull(ResultadoAcceso.desdeCodigo("desconocido"))
     }
+
+    @Test
+    fun resultadoAccesoAceptaVocabularioDelServidorCentralEquipo3() {
+        assertEquals(ResultadoAcceso.AUTORIZADO, ResultadoAcceso.desdeCodigo("authorized"))
+        assertEquals(ResultadoAcceso.AUTORIZADO, ResultadoAcceso.desdeCodigo("door opened"))
+        assertEquals(ResultadoAcceso.SIN_PERMISO, ResultadoAcceso.desdeCodigo("no permission"))
+        assertEquals(ResultadoAcceso.NO_RECONOCIDO, ResultadoAcceso.desdeCodigo(" Not Recognized "))
+        assertEquals(ResultadoAcceso.ERROR_SISTEMA, ResultadoAcceso.desdeCodigo("system error"))
+        assertNull(ResultadoAcceso.desdeCodigo(null))
+        assertNull(ResultadoAcceso.desdeCodigo(""))
+    }
+
+    @Test
+    fun resultadosFisicosDelNodoSeDistinguenDeLaDecisionDelServidor() {
+        assertEquals(ResultadoAcceso.BLOQUEADO_INTERBLOQUEO, ResultadoAcceso.desdeCodigo("interlock blocked"))
+        assertEquals(ResultadoAcceso.SIN_PRESENCIA, ResultadoAcceso.desdeCodigo("no presence"))
+        assertEquals(ResultadoAcceso.FALLA_APERTURA, ResultadoAcceso.desdeCodigo("opening failed"))
+        assertEquals(ResultadoAcceso.BLOQUEADO_INTERBLOQUEO, ResultadoAcceso.desdeCodigo("bloqueado_interbloqueo"))
+
+        val fisicos = ResultadoAcceso.entries.filter { it.esResultadoFisico }.toSet()
+        assertEquals(
+            setOf(ResultadoAcceso.BLOQUEADO_INTERBLOQUEO, ResultadoAcceso.SIN_PRESENCIA, ResultadoAcceso.FALLA_APERTURA),
+            fisicos
+        )
+    }
+
+    @Test
+    fun cadaResultadoTieneCodigosUnicosYMensajeParaElUsuario() {
+        val codigos = ResultadoAcceso.entries.flatMap { listOf(it.codigoApi) + it.codigosAlternos }
+            .map { it.lowercase() }
+        assertEquals(codigos.size, codigos.toSet().size)
+        ResultadoAcceso.entries.forEach { assertTrue(it.mensaje.isNotBlank()) }
+    }
 }

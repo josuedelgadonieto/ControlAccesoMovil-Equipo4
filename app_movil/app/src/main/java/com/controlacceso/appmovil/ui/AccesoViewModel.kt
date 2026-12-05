@@ -28,8 +28,9 @@ enum class PantallaAcceso { IDENTIFICACION, SOLICITUD, RESULTADO }
 
 /**
  * Estado inmutable que observa la interfaz. La app solo muestra lo que el sistema decide:
- * [resultadoFinal] siempre proviene del servidor, salvo [ResultadoAcceso.ERROR_SISTEMA],
- * que la app usa para fallas técnicas y nunca como "acceso denegado".
+ * [resultadoFinal] siempre proviene del sistema (decisión del servidor o resultado físico del
+ * nodo, como el interbloqueo), salvo [ResultadoAcceso.ERROR_SISTEMA], que la app usa para fallas
+ * técnicas y nunca como "acceso denegado". [ResultadoAcceso.mensaje] da el texto a mostrar.
  */
 data class EstadoUiAcceso(
     val pantalla: PantallaAcceso = PantallaAcceso.IDENTIFICACION,
