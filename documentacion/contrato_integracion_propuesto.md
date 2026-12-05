@@ -26,37 +26,39 @@ What we know of the other teams (checked 2026-12-05):
 
 ---
 
-## 2. Proposed flow
+## 2. Proposed flow: we follow Team 3's design
 
-The project statement says the node must receive the app's request **"as another access method"** and drive the motor, LEDs and buzzer. Today `/access/mobile` returns the decision only to the app, so **no node ever opens the door**. We propose:
+We adopt the flow Team 3 already designed in
+[`diagrams/BPMN-Access-Request.md`](https://github.com/Gowrgie/CentralServerInformationManagement/blob/main/diagrams/BPMN-Access-Request.md):
+**the app talks to the central server, and the server notifies the door node.**
+The app adapts to Team 3's routes (issue #8). We only ask for what the app needs to meet the rubric.
 
 ```
- App ──(1) POST /auth/login ───────────────────────────────▶ Central server (Team 3)
-     ◀──────────────── sessionToken ──────────────────────────
+ App ──(1) POST /auth/login {identifier} ─────────────────▶ Central server (Team 3)
+     ◀──────────────── sessionToken ─────────────────────────
 
- App ──(2) GET /presence ─────────────▶ Door node (Team 2) ── reads PIR ──▶ Mock-up (Team 1)
+ App ──(2) presence of the selected door ─────────────────▶ Central server ◀── node reports PIR (Team 2 / Team 1)
+     ◀──────────────── present: true | false ────────────────
 
- App ──(3) POST access request ───────▶ Door node (Team 2)
-           {requestId, door, sessionToken}     │
-                                               ├─(4) POST /api/v1/access-requests ─▶ Central server
-                                               │     {requestId, nodeId, door,          decides:
-                                               │      accessMethod: "mobile",           authorized /
-                                               │      sessionToken}                     no permission / ...
-                                               │
-                                               ├─(5) if authorized → solicitar_apertura() ─▶ Mock-up
-                                               │     door opened / interlock blocked / no presence / ...
-                                               │
-     ◀──────────(6) final result ──────────────┘
-                                                (7) node reports the event later via /api/v1/events/sync
+ App ──(3) POST /access/mobile {sessionToken, door, requestId} ─▶ Central server
+                                                                   │ decides permission
+                                                                   ├─(4) authorized → notifies the door node (Team 2)
+                                                                   │        node checks interlock, opens or blocks (Team 1)
+                                                                   │◀─(5) node reports the physical outcome
+ App ──(6) GET request status by requestId ───────────────────▶ │
+     ◀──────── final result: door opened / no permission / interlock blocked / no presence / ...
 ```
 
-Why this option:
+What the app changes (Team 4, issue #8):
 
-- Team 3 **does not need a new route**: `accessMethod: "mobile"` already exists in contract v1.
-- The app receives the **real outcome** (did the door open?), not only the permission decision.
-- The same path as the other access methods (buttons, GUI, facial), as the statement asks.
-
-Alternative (if Teams 2 and 3 prefer it): the app keeps calling `/access/mobile` on the server, and the **server notifies the node** to open, then returns the physical outcome to the app. This needs a server → node channel that does not exist today.
+| Today (recovered app) | After adapting |
+| :--- | :--- |
+| `POST /sessions` (ID + password) | `POST /auth/login` (`identifier`) |
+| `POST /access-requests` + `GET /access-requests/{id}` | `POST /access/mobile` (+ status route, see 3.2) |
+| `GET /presence` on the Raspberry Pi | Presence route agreed with Teams 2 and 3 (3.3) |
+| `DELETE /sessions` | `POST /auth/logout` if added (3.5); otherwise the app only discards the token |
+| Biometric challenge signed by the server | Local biometric unlock only, unless Team 3 adds it (not required by the rubric) |
+| Spanish result codes | Contract vocabulary (already supported) |
 
 ---
 
@@ -66,24 +68,23 @@ Alternative (if Teams 2 and 3 prefer it): the app keeps calling `/access/mobile`
 
 | # | Request | Why |
 | :---: | :--- | :--- |
-| 3.1 | In `/api/v1/access-requests`, accept an optional `sessionToken` when `accessMethod` is `"mobile"`, and resolve the user from the session (`resolve_session`). | The node cannot capture the identity of a phone user; the session proves it. |
-| 3.2 | Invalid or expired session → **`401`**, not `200` with `"not recognized"`. | The app must know it has to log in again. Sessions are kept in memory, so they are lost when the server restarts. |
-| 3.3 | Database failure in mobile routes → **`503`**, as in the node routes. | Same handling for every client. |
-| 3.4 | `POST /auth/logout` (`end_session` already exists). | The app logs out when it returns to idle (criterion C5). |
-| 3.5 | Login asks only for `identifier`. Add a password or PIN? | Anyone who knows an identifier could log in as that user. |
-| 3.6 | *(Only if the alternative flow is chosen)* `requestId` in `/access/mobile` and a way to notify the node. | Idempotent retries; the door must open. |
-| 3.7 | *(Optional)* Version the routes (`/api/v1/auth/...`) and send the token in `Authorization: Bearer`. | Consistency with contract v1. |
-| 3.8 | Share the self-signed certificate of port 8443 and the server IP for the demo. | The app only trusts certificates it ships with. |
+| 3.1 | **Notify the door node after a grant**, as in your BPMN ("Return grant and notify the target door node"). Agree with Team 2 how (node endpoint or node polling). | Without it the door never opens from the app. It is already part of your design. |
+| 3.2 | Accept a `requestId` in `/access/mobile` and add a route to **read the request status** (e.g. `GET /access/mobile/{requestId}`) that returns the physical outcome once the node reports it. | The app must show if the door really opened or the interlock blocked it. |
+| 3.3 | **Presence per door** for the app (e.g. `GET /presence?door=EXTERIOR`), from what the nodes report. | Criterion C3: the app enables the request only when presence is detected. |
+| 3.4 | Invalid or expired session → **`401`**; database failure → **`503`** (as in node routes). | The app must know when to log in again. Sessions live in memory and are lost on restart. |
+| 3.5 | *(Nice to have)* `POST /auth/logout` (`end_session` already exists). | Return to idle (C5) closes the session. |
+| 3.6 | Share the self-signed certificate of port 8443 and the server IP for the demo. | The app only trusts certificates it ships with. |
+| 3.7 | *(Question)* Login asks only for `identifier`. Add a password or PIN? | Anyone who knows an identifier could log in as that user. |
 
 ### Team 2 — Door nodes
 
 | # | Request | Why |
 | :---: | :--- | :--- |
-| 2.1 | Agree on the flow of [section 2](#2-proposed-flow) (or the alternative). | Decides how the app connects. |
-| 2.2 | Expose on each node: `GET /presence` and `POST` access request (`requestId`, `door`, `sessionToken`) returning the **final** result. Route names can be yours; we adapt. | Criteria C3 (presence) and C4 (request to the system). |
-| 2.3 | Translate the mock-up outcomes to the contract vocabulary (`BLOQUEADO_INTERBLOQUEO` → `interlock blocked`, etc.). | The app and the server use the contract vocabulary. |
-| 2.4 | Share the contract v1 document agreed with Team 3. | Your repo is empty; we want to stay consistent with it. |
-| 2.5 | IP/port of each node (one per door or one for both?), and TLS certificate if you use it. | Configuration of the app (issue #8). |
+| 2.1 | Agree with Team 3 how the server **notifies the node** of a mobile grant (3.1). | The node is who opens the door. |
+| 2.2 | Report the **physical outcome** of that request to the server right away (with its `requestId`), not only in the later sync. | The app reads it from the server (3.2). |
+| 2.3 | Report the **PIR presence** of each door to the server (3.3). | Criterion C3. |
+| 2.4 | Translate mock-up outcomes to the contract vocabulary (`BLOQUEADO_INTERBLOQUEO` → `interlock blocked`, etc.). | The app and the server use the contract vocabulary. |
+| 2.5 | Share the contract v1 document agreed with Team 3. | Your repo is empty; we want to stay consistent with it. |
 
 ### Team 1 — Mock-up and interlock
 
@@ -117,19 +118,20 @@ App names will change to English in issue #20 (glossary in [`glossary.md`](./glo
 | Date | Topic | Agreement | Confirmed by |
 | :--- | :--- | :--- | :--- |
 | 2026-12-05 | Team 3 proposal received (`/auth/login`, `/access/mobile`) | App already accepts its vocabulary and door codes. | Team 4 |
-| — | Flow (section 2 or alternative) | *pending* | Teams 2, 3 |
-| — | Presence source per door | *pending* | Teams 1, 2 |
-| — | Hosts, ports and certificates | *pending* | Teams 2, 3 |
+| 2026-12-05 | Flow | Team 4 adopts Team 3's BPMN flow (app → server → node). | Team 4 |
+| — | Server → node notification | *pending* | Teams 2, 3 |
+| — | Presence source per door | *pending* | Teams 1, 2, 3 |
+| — | Server IP and certificate | *pending* | Team 3 |
 
 Pending:
 
-- [ ] Flow agreed (2.1)
-- [ ] Presence per door (1.1, 2.2)
-- [ ] Session validation through the node (3.1)
-- [ ] `401` / `503` / logout (3.2 – 3.4)
+- [ ] Server notifies the node (3.1, 2.1)
+- [ ] Request status with physical outcome (3.2, 2.2)
+- [ ] Presence per door (3.3, 2.3, 1.1)
+- [ ] `401` / `503` / logout (3.4, 3.5)
 - [ ] Alarm result in the contract (1.2)
-- [ ] Hosts, ports and certificates (2.5, 3.8)
-- [ ] Contract v1 document received (2.4)
+- [ ] Certificate and IP (3.6)
+- [ ] Contract v1 document received (2.5)
 
 ---
 
