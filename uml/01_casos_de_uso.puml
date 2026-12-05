@@ -1,0 +1,87 @@
+@startuml 01_casos_de_uso
+' Diagrama de casos de uso — Equipo 4, paquete "04 - Aplicación móvil y UML" (C7)
+' Parte de documentacion/uml_use_cases.md (ControlAccesoLocal) y lo adapta a la
+' antecámara con dos puertas: se agregan la selección de puerta, la presencia PIR
+' por puerta, el seguimiento de la solicitud y la solicitud expirada.
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor<<nuevo>> #E8F4FD
+  BorderColor<<nuevo>> #1A5490
+}
+
+actor "Usuario registrado" as Usuario
+actor "Sistema de acceso\n(servidor central o nodo de la puerta)" as Sistema <<sistema>>
+actor "Servicio biométrico\nde Android" as Biometria <<sistema>>
+
+rectangle "Aplicación móvil de control de acceso" {
+  usecase "Iniciar sesión" as UC_Sesion
+  usecase "Iniciar sesión con\nID y clave" as UC_Clave
+  usecase "Iniciar sesión con\nbiometría" as UC_Bio
+  usecase "Vincular este teléfono" as UC_Vincular
+
+  usecase "Seleccionar puerta\n(exterior / interior)" as UC_Puerta <<nuevo>>
+  usecase "Consultar presencia PIR\nde la puerta" as UC_PIR <<nuevo>>
+  usecase "Solicitar acceso" as UC_Solicitar
+  usecase "Dar seguimiento a\nla solicitud" as UC_Seguimiento <<nuevo>>
+  usecase "Usar conexión\nlocal segura" as UC_Conexion
+
+  usecase "Ver resultado del acceso" as UC_Resultado
+  usecase "Ver falla técnica" as UC_Falla
+  usecase "Ver solicitud expirada" as UC_Expirada <<nuevo>>
+  usecase "Ver puerta bloqueada
+(interbloqueo / sin presencia)" as UC_Bloqueo <<nuevo>>
+  usecase "Regresar al estado\nde espera" as UC_Espera
+}
+
+' --- Asociaciones del usuario ---
+Usuario --> UC_Sesion
+Usuario --> UC_Puerta
+Usuario --> UC_Solicitar
+Usuario --> UC_Resultado
+
+' --- Identificación (C2) ---
+UC_Clave --|> UC_Sesion
+UC_Bio --|> UC_Sesion
+UC_Vincular .> UC_Clave : <<extend>>
+UC_Sesion .> UC_Conexion : <<include>>
+
+' --- Solicitud habilitada por presencia (C2, C3, C4) ---
+UC_Solicitar .> UC_Puerta : <<include>>
+UC_Solicitar .> UC_PIR : <<include>>
+UC_Solicitar .> UC_Seguimiento : <<include>>
+UC_Solicitar .> UC_Conexion : <<include>>
+UC_Seguimiento .> UC_Resultado : <<include>>
+
+' --- Resultados, errores y estado estable (C5) ---
+UC_Falla .> UC_Resultado : <<extend>>
+UC_Expirada .> UC_Resultado : <<extend>>
+UC_Bloqueo .> UC_Resultado : <<extend>>
+UC_Resultado .> UC_Espera : <<include>>
+
+' --- Sistemas externos: el sistema decide, la app solo muestra ---
+UC_Sesion -- Sistema
+UC_PIR -- Sistema
+UC_Solicitar -- Sistema
+UC_Seguimiento -- Sistema
+UC_Bio -- Biometria
+
+note right of UC_Solicitar
+  La app no decide permisos ni controla motores.
+  El sistema valida al usuario y la puerta
+  y responde: autorizado, sin_permiso,
+  no_reconocido o error_sistema. El nodo de la
+  puerta puede reportar además un resultado
+  físico: bloqueado_interbloqueo (la otra puerta
+  sigue abierta), sin_presencia o falla_apertura.
+end note
+
+note bottom of UC_PIR
+  Sin presencia en el PIR de la puerta
+  elegida, "Solicitar acceso" queda
+  deshabilitado.
+end note
+
+@enduml
