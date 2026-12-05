@@ -291,6 +291,28 @@ class AccesoViewModelTest {
     }
 
     @Test
+    fun `interbloqueo del nodo se muestra como resultado fisico y no como falta de permiso`() = prueba {
+        repositorio.respuestasConsulta.addLast(
+            completa(ResultadoAcceso.BLOQUEADO_INTERBLOQUEO, PuertaAcceso.INTERIOR)
+        )
+        entrarConPresencia(PuertaAcceso.INTERIOR)
+        vm.solicitarAcceso()
+        runCurrent()
+
+        val estado = vm.estado.value
+        assertEquals(ResultadoAcceso.BLOQUEADO_INTERBLOQUEO, estado.resultadoFinal)
+        assertTrue(estado.resultadoFinal!!.esResultadoFisico)
+        assertFalse(estado.procesando)
+        assertFalse(estado.puedeReconsultar)
+
+        // Tras el bloqueo, la app vuelve a un estado estable y se puede intentar de nuevo.
+        vm.volverAEspera()
+        runCurrent()
+        assertEquals(EstadoUiAcceso(), vm.estado.value)
+        assertEquals(1, repositorio.sesionesCerradas)
+    }
+
+    @Test
     fun `completa sin dictamen se trata como falla tecnica y no como rechazo`() = prueba {
         repositorio.respuestasConsulta.addLast(
             ResultadoOperacion.Exito(SolicitudAcceso(ID_FIJO, PuertaAcceso.EXTERIOR, EstadoSolicitud.COMPLETADA, null))
