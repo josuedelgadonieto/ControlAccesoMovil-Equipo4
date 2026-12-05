@@ -1,0 +1,282 @@
+@startuml 02_diagrama_clases
+' Diagrama de clases — Equipo 4, paquete "04 - Aplicación móvil y UML" (C8)
+' Corresponde 1 a 1 con el código Kotlin de app_movil/ (paquete com.controlacceso.appmovil)
+' en las ramas de #1 (AccesoViewModel) y de los resultados físicos del nodo.
+' Las clases marcadas <<pendiente>> todavía no existen en el código; se actualizan al cerrar el issue indicado.
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor<<pendiente>> #FFF4E5
+  BorderColor<<pendiente>> #C77700
+  BackgroundColor<<Composable>> #EEF7EE
+}
+hide empty members
+
+' =====================================================================
+package "domain" {
+' =====================================================================
+
+  enum PuertaAcceso {
+    EXTERIOR
+    INTERIOR
+    --
+    + codigoApi : String
+    + etiqueta : String
+    + {static} desdeCodigo(codigo : String?) : PuertaAcceso?
+  }
+
+  class UsuarioIdentificado <<data>> {
+    + identificador : String
+  }
+
+  class SesionMovil <<data>> {
+    + token : String
+    + expiraIso : String
+    + usuario : UsuarioIdentificado?
+    + credencialBiometricaId : String?
+    + encabezadoAutorizacion() : String
+  }
+
+  abstract class EstadoPresencia <<sealed>> {
+    + {abstract} puerta : PuertaAcceso
+    + permiteSolicitarAcceso() : Boolean
+  }
+  class "EstadoPresencia.Activa" as PresActiva <<data>>
+  class "EstadoPresencia.Inactiva" as PresInactiva <<data>>
+  class "EstadoPresencia.Desconocida" as PresDesconocida <<data>> {
+    + motivo : String
+  }
+
+  enum EstadoSolicitud {
+    PRESENTE
+    PENDIENTE
+    OCUPADA
+    COMPLETADA
+    EXPIRADA
+    --
+    + codigoApi : String
+    + {static} desdeCodigo(codigo : String?) : EstadoSolicitud?
+  }
+
+  enum ResultadoAcceso {
+    AUTORIZADO
+    SIN_PERMISO
+    NO_RECONOCIDO
+    ERROR_SISTEMA
+    BLOQUEADO_INTERBLOQUEO
+    SIN_PRESENCIA
+    FALLA_APERTURA
+    --
+    + codigoApi : String
+    + mensaje : String
+    + codigosAlternos : Array<String>
+    + esResultadoFisico : Boolean
+    + {static} desdeCodigo(codigo : String?) : ResultadoAcceso?
+  }
+
+  class SolicitudAcceso <<data>> {
+    + id : UUID
+    + puerta : PuertaAcceso
+    + estado : EstadoSolicitud
+    + resultado : ResultadoAcceso?
+    + estaFinalizada() : Boolean
+    + conActualizacion(nuevoEstado, nuevoResultado) : SolicitudAcceso
+  }
+
+  abstract class "ResultadoOperacion<T>" as ResultadoOperacion <<sealed>>
+  class "Exito<T>" as OpExito <<data>> {
+    + datos : T
+  }
+  class SesionInvalida <<data>> {
+    + mensaje : String
+  }
+  class RechazoControlado <<data>> {
+    + codigoHttp : Int
+    + mensaje : String
+  }
+  class LimiteExcedido <<data>> {
+    + esperarSegundos : Long
+  }
+  class FalloTecnico <<data>> {
+    + mensaje : String
+    + reintentable : Boolean
+  }
+
+  interface RepositorioAcceso {
+    + iniciarSesion(identificador, clave, clavePublicaBiometrica) : ResultadoOperacion<SesionMovil>
+    + solicitarRetoBiometrico(credencialId) : ResultadoOperacion<String>
+    + iniciarSesionBiometrica(reto, firma) : ResultadoOperacion<SesionMovil>
+    + cerrarSesion(sesion) : ResultadoOperacion<Unit>
+    + consultarPresencia(sesion, puerta) : ResultadoOperacion<EstadoPresencia>
+    + enviarSolicitud(sesion, solicitudId, puerta) : ResultadoOperacion<SolicitudAcceso>
+    + consultarSolicitud(sesion, solicitudId, puerta) : ResultadoOperacion<SolicitudAcceso>
+  }
+}
+
+' =====================================================================
+package "ui" {
+' =====================================================================
+
+  enum PantallaAcceso {
+    IDENTIFICACION
+    SOLICITUD
+    RESULTADO
+  }
+
+  class EstadoUiAcceso <<data>> {
+    + pantalla : PantallaAcceso
+    + sesion : SesionMovil?
+    + puertaSeleccionada : PuertaAcceso
+    + presencia : EstadoPresencia?
+    + procesando : Boolean
+    + solicitud : SolicitudAcceso?
+    + resultadoFinal : ResultadoAcceso?
+    + mensaje : String?
+    + puedeReconsultar : Boolean
+    + puedeSolicitarAcceso : Boolean
+    + solicitudExpirada : Boolean
+  }
+
+  class AccesoViewModel {
+    - repositorio : RepositorioAcceso
+    - trabajoPresencia : Job?
+    - trabajoSolicitud : Job?
+    + estado : StateFlow<EstadoUiAcceso>
+    + iniciarSesion(identificador, clave, clavePublicaBiometrica)
+    + iniciarSesionBiometrica(credencialId, firmarReto)
+    + seleccionarPuerta(puerta : PuertaAcceso)
+    + solicitarAcceso()
+    + reconsultarSolicitud()
+    + volverAEspera()
+    - iniciarSondeoPresencia()
+    - seguirSolicitud(sesion, solicitud)
+    - finalizar(solicitud)
+    - fallaTecnica(mensaje, reconsultar)
+    - sesionVencida()
+    + {static} fabrica(repositorio) : ViewModelProvider.Factory
+  }
+
+  class IdentificationScreen <<Composable>>
+  class RequestScreen <<Composable>>
+  class ResultScreen <<Composable>>
+}
+
+' =====================================================================
+package "data" {
+' =====================================================================
+
+  class RepositorioAccesoRemoto <<pendiente>> {
+    issue #8: implementa RepositorioAcceso
+    con Retrofit y el host de cada puerta
+  }
+
+  interface ApiService <<Retrofit>> {
+    + login(request : LoginRequest) : Response<SessionResponse>
+    + createBiometricChallenge(request) : Response<BiometricChallenge>
+    + loginBiometrically(request) : Response<SessionResponse>
+    + logout(bearerToken) : Response<Unit>
+    + getPresence(bearerToken) : Response<PresenceResponse>
+    + createAccessRequest(bearerToken, request) : Response<AccessRequestStatus>
+    + getAccessRequestStatus(bearerToken, requestId) : Response<AccessRequestStatus>
+  }
+
+  class ApiClient <<object>> {
+    - BASE_URL : String
+    - okHttpClient : OkHttpClient
+    + service : ApiService
+  }
+
+  class DeviceBiometrics {
+    + disponible(context) : Boolean
+    + vinculada() : CredencialBiometrica?
+    + crearClave() : ClaveBiometricaNueva
+    + guardar(id, alias)
+    + descartar(alias)
+    + firmar(activity, alias, reto) : String
+  }
+
+  class LoginRequest <<DTO>>
+  class SessionResponse <<DTO>>
+  class PresenceResponse <<DTO>>
+  class AccessRequestCreate <<DTO>>
+  class AccessRequestStatus <<DTO>>
+}
+
+' =====================================================================
+package "navigation" {
+' =====================================================================
+  class AppNavigation <<Composable>>
+  class Routes <<object>>
+}
+
+class MainActivity <<FragmentActivity>>
+
+' ---------------- Relaciones ----------------
+
+' Dominio
+SesionMovil o-- "0..1" UsuarioIdentificado
+SolicitudAcceso --> "1" PuertaAcceso
+SolicitudAcceso --> "1" EstadoSolicitud
+SolicitudAcceso --> "0..1" ResultadoAcceso
+EstadoPresencia --> "1" PuertaAcceso
+EstadoPresencia <|-- PresActiva
+EstadoPresencia <|-- PresInactiva
+EstadoPresencia <|-- PresDesconocida
+ResultadoOperacion <|-- OpExito
+ResultadoOperacion <|-- SesionInvalida
+ResultadoOperacion <|-- RechazoControlado
+ResultadoOperacion <|-- LimiteExcedido
+ResultadoOperacion <|-- FalloTecnico
+RepositorioAcceso ..> ResultadoOperacion : <<return>>
+RepositorioAcceso ..> SesionMovil
+RepositorioAcceso ..> SolicitudAcceso
+RepositorioAcceso ..> EstadoPresencia
+
+' Presentación (MVVM): el ViewModel solo conoce la interfaz del repositorio (C6)
+AccesoViewModel --> "1" RepositorioAcceso
+AccesoViewModel *-- "1" EstadoUiAcceso
+EstadoUiAcceso --> PantallaAcceso
+EstadoUiAcceso o-- "0..1" SesionMovil
+EstadoUiAcceso o-- "0..1" SolicitudAcceso
+EstadoUiAcceso o-- "0..1" EstadoPresencia
+EstadoUiAcceso --> "0..1" ResultadoAcceso
+
+' Datos
+RepositorioAcceso <|.. RepositorioAccesoRemoto
+RepositorioAccesoRemoto --> ApiService
+ApiClient --> ApiService : crea
+ApiService ..> LoginRequest
+ApiService ..> SessionResponse
+ApiService ..> PresenceResponse
+ApiService ..> AccessRequestCreate
+ApiService ..> AccessRequestStatus
+
+' Navegación y pantallas (código recuperado; #4 las conecta al ViewModel)
+MainActivity --> AppNavigation
+AppNavigation --> Routes
+AppNavigation --> IdentificationScreen
+AppNavigation --> RequestScreen
+AppNavigation --> ResultScreen
+AppNavigation ..> ApiClient
+IdentificationScreen ..> DeviceBiometrics
+
+note top of RepositorioAcceso
+  Contrato orientado a objetos (C6): el ViewModel no conoce
+  Retrofit ni si habla con el servidor central o con el nodo
+  de la puerta. Las pruebas JUnit usan un repositorio falso.
+end note
+
+note bottom of ResultadoAcceso
+  La app nunca decide permisos. Los cuatro primeros los decide
+  el servidor (Equipo 3); los tres últimos son resultados físicos
+  del nodo (Equipos 1 y 2), p. ej. interbloqueo de la antecámara.
+end note
+
+note bottom of AppNavigation
+  Hoy la navegación recuperada aún llama a ApiClient directamente.
+  Al cerrar #4 depende de AccesoViewModel; al cerrar #8 se
+  quita el estereotipo <<pendiente>> de RepositorioAccesoRemoto.
+end note
+
+@enduml

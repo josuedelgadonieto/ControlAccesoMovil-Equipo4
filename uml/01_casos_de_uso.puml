@@ -31,6 +31,8 @@ rectangle "Aplicación móvil de control de acceso" {
   usecase "Ver resultado del acceso" as UC_Resultado
   usecase "Ver falla técnica" as UC_Falla
   usecase "Ver solicitud expirada" as UC_Expirada <<nuevo>>
+  usecase "Ver puerta bloqueada
+(interbloqueo / sin presencia)" as UC_Bloqueo <<nuevo>>
   usecase "Regresar al estado\nde espera" as UC_Espera
 }
 
@@ -56,6 +58,7 @@ UC_Seguimiento .> UC_Resultado : <<include>>
 ' --- Resultados, errores y estado estable (C5) ---
 UC_Falla .> UC_Resultado : <<extend>>
 UC_Expirada .> UC_Resultado : <<extend>>
+UC_Bloqueo .> UC_Resultado : <<extend>>
 UC_Resultado .> UC_Espera : <<include>>
 
 ' --- Sistemas externos: el sistema decide, la app solo muestra ---
@@ -69,7 +72,10 @@ note right of UC_Solicitar
   La app no decide permisos ni controla motores.
   El sistema valida al usuario y la puerta
   y responde: autorizado, sin_permiso,
-  no_reconocido o error_sistema.
+  no_reconocido o error_sistema. El nodo de la
+  puerta puede reportar además un resultado
+  físico: bloqueado_interbloqueo (la otra puerta
+  sigue abierta), sin_presencia o falla_apertura.
 end note
 
 note bottom of UC_PIR
