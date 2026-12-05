@@ -32,7 +32,11 @@ from typing import Callable
 from urllib.parse import parse_qs, urlparse
 
 PUERTAS = ("exterior", "interior")
-RESULTADOS = ("autorizado", "sin_permiso", "no_reconocido", "error_sistema")
+RESULTADOS = (
+    "autorizado", "sin_permiso", "no_reconocido", "error_sistema",
+    # Resultados físicos del nodo: había permiso, pero la puerta no se abrió.
+    "bloqueado_interbloqueo", "sin_presencia", "falla_apertura",
+)
 DURACION_SESION = timedelta(minutes=10)
 LIMITE_COLA_SEGUNDOS = 10.0
 PATRON_CREDENCIAL = re.compile(r"^[A-Za-z0-9_-]{32}$")
@@ -123,6 +127,8 @@ class EstadoSimulador:
     reloj_utc: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
     usuarios: dict[str, UsuarioSimulado] = field(default_factory=catalogo_por_defecto)
     presencia: dict[str, bool] = field(default_factory=lambda: {p: True for p in PUERTAS})
+    # Estado físico de cada puerta para simular el interbloqueo del Equipo 1.
+    puertas_abiertas: dict[str, bool] = field(default_factory=lambda: {p: False for p in PUERTAS})
     sesiones: dict[str, SesionSimulada] = field(default_factory=dict)
     solicitudes: dict[str, SolicitudSimulada] = field(default_factory=dict)
     retos: dict[str, float] = field(default_factory=dict)
@@ -241,7 +247,11 @@ class EstadoSimulador:
         if self.resultado_forzado:
             resultado, self.resultado_forzado = self.resultado_forzado, None
             return resultado
-        return "autorizado" if puerta in sesion.usuario.puertas_permitidas else "sin_permiso"
+        if puerta not in sesion.usuario.puertas_permitidas:
+            return "sin_permiso"
+        # Interbloqueo: con permiso, la puerta no abre si la otra de la antecámara sigue abierta.
+        otra = next(p for p in PUERTAS if p != puerta)
+        return "bloqueado_interbloqueo" if self.puertas_abiertas[otra] else "autorizado"
 
     def enviar_solicitud(self, autorizacion: str | None, cuerpo: dict) -> tuple[int, dict]:
         sesion = self.sesion_desde_encabezado(autorizacion)
@@ -290,6 +300,15 @@ class EstadoSimulador:
             if not isinstance(cuerpo.get("present"), bool):
                 raise ErrorApi(422, "present debe ser true o false")
             self.presencia[puerta] = cuerpo["present"]
+        elif ruta == "/_sim/puerta":
+            # Aquí sí se acepta cualquier puerta, también en modo nodo: el interbloqueo
+            # depende del estado de la OTRA puerta, no de la que atiende el nodo.
+            puerta = str(cuerpo.get("door") or self.puerta_nodo or "").strip().lower()
+            if puerta not in PUERTAS:
+                raise ErrorApi(422, "door debe ser 'exterior' o 'interior'")
+            if not isinstance(cuerpo.get("open"), bool):
+                raise ErrorApi(422, "open debe ser true o false")
+            self.puertas_abiertas[puerta] = cuerpo["open"]
         elif ruta == "/_sim/resultado":
             resultado = cuerpo.get("result")
             if resultado not in RESULTADOS:
@@ -309,6 +328,7 @@ class EstadoSimulador:
             "modo": self.modo,
             "puerta_nodo": self.puerta_nodo,
             "presencia": self.presencia,
+            "puertas_abiertas": self.puertas_abiertas,
             "resultado_forzado": self.resultado_forzado,
             "fallos": {k: v.__dict__ for k, v in self.fallos.items()},
         }

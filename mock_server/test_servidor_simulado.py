@@ -147,6 +147,34 @@ class PruebasLogicaSimulador(unittest.TestCase):
         self.assertEqual("no_reconocido", self.estado.consultar_solicitud(auth, forzada)["result"])
         self.assertEqual("autorizado", self.estado.consultar_solicitud(auth, normal)["result"])
 
+    def test_interbloqueo_bloquea_si_la_otra_puerta_sigue_abierta(self) -> None:
+        auth = self.bearer("1112", "112233")  # permiso en ambas puertas
+        self.estado.controlar("/_sim/puerta", {"door": "exterior", "open": True})
+        bloqueada = str(uuid.uuid4())
+        self.estado.enviar_solicitud(auth, {"request_id": bloqueada, "door": "interior"})
+        self.reloj.avanzar(10)
+        self.assertEqual("bloqueado_interbloqueo", self.estado.consultar_solicitud(auth, bloqueada)["result"])
+
+        self.estado.controlar("/_sim/puerta", {"door": "exterior", "open": False})
+        libre = str(uuid.uuid4())
+        self.estado.enviar_solicitud(auth, {"request_id": libre, "door": "interior"})
+        self.reloj.avanzar(10)
+        self.assertEqual("autorizado", self.estado.consultar_solicitud(auth, libre)["result"])
+
+    def test_interbloqueo_no_oculta_la_falta_de_permiso(self) -> None:
+        auth = "Bearer " + self.estado.iniciar_sesion({"identificador": "1111", "clave": "123123"})["token"]
+        self.estado.controlar("/_sim/puerta", {"door": "exterior", "open": True})
+        request_id = str(uuid.uuid4())
+        self.estado.enviar_solicitud(auth, {"request_id": request_id, "door": "interior"})
+        self.reloj.avanzar(10)
+        self.assertEqual("sin_permiso", self.estado.consultar_solicitud(auth, request_id)["result"])
+
+    def test_resultados_fisicos_se_pueden_forzar_y_puerta_invalida_da_422(self) -> None:
+        for resultado in ("bloqueado_interbloqueo", "sin_presencia", "falla_apertura"):
+            self.assertEqual(resultado, self.estado.controlar("/_sim/resultado", {"result": resultado})["resultado_forzado"])
+        self.assertError(422, self.estado.controlar, "/_sim/puerta", {"door": "bodega", "open": True})
+        self.assertError(422, self.estado.controlar, "/_sim/puerta", {"door": "exterior", "open": "si"})
+
     def test_biometria_no_disponible_en_simulador_responde_503(self) -> None:
         reto = self.estado.solicitar_reto_biometrico({"credential_id": "A" * 32})["challenge"]
         self.assertError(503, self.estado.iniciar_sesion_biometrica, {"challenge": reto, "signature": "AA=="})

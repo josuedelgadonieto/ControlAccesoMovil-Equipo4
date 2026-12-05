@@ -55,7 +55,12 @@ Para demostrar cada caso de los criterios C3 y C5 sin hardware:
 # Simular que alguien se para frente al PIR de la puerta interior (o se va)
 curl -X POST localhost:8000/_sim/presencia -H "Content-Type: application/json" -d '{"door": "interior", "present": false}'
 
+# Simular el interbloqueo (Equipo 1): con la puerta exterior abierta, un usuario CON permiso
+# en la interior recibe "bloqueado_interbloqueo" (sin permiso sigue recibiendo "sin_permiso")
+curl -X POST localhost:8000/_sim/puerta -H "Content-Type: application/json" -d '{"door": "exterior", "open": true}'
+
 # Forzar el resultado de la siguiente solicitud: autorizado | sin_permiso | no_reconocido | error_sistema
+# o un resultado físico del nodo: bloqueado_interbloqueo | sin_presencia | falla_apertura
 curl -X POST localhost:8000/_sim/resultado -H "Content-Type: application/json" -d '{"result": "no_reconocido"}'
 
 # Forzar fallos: endpoint = sessions | presence | access-requests | access-requests/{id}; status = 429 | 503
@@ -65,7 +70,7 @@ curl -X POST localhost:8000/_sim/fallo -H "Content-Type: application/json" -d '{
 curl localhost:8000/_sim/estado
 ```
 
-En modo nodo, `/_sim/presencia` no necesita `door`.
+En modo nodo, `/_sim/presencia` no necesita `door`. `/_sim/puerta` acepta cualquiera de las dos puertas en ambos modos, porque el interbloqueo depende del estado de la otra.
 
 ## Pruebas
 
