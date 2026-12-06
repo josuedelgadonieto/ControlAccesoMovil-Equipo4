@@ -19,13 +19,6 @@ object ApiClient {
         .addInterceptor(loggingInterceptor)
         .build()
 
-    /**
-     * Default client kept for compatibility until #4 moves the navigation to AccessViewModel.
-     */
-    val service: ApiService by lazy {
-        createService(BuildConfig.API_URL_CENTRAL)
-    }
-
     fun createService(baseUrl: String): ApiService {
         val normalizedUrl = NetworkTopology.normalizeUrl(baseUrl)
         return Retrofit.Builder()

@@ -46,6 +46,7 @@
     <string name="request_presence_detected">Presence detected</string>
     <string name="request_waiting_presence">Waiting for presence (PIR)</string>
     <string name="request_button">Request access</string>
+    <string name="request_select_door">Choose the door</string>
     <string name="presence_waiting_retry">Waiting to query the presence sensor again.</string>
     <string name="presence_sensor_not_ready">The presence sensor is not available yet.</string>
     <string name="presence_query_failed">Could not query the presence sensor.</string>
