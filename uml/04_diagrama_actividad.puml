@@ -83,6 +83,12 @@ if (¿Envío aceptado?) then (202 / 409)
     :Mostrar "Acceso denegado";
   elseif () then (complete / no_reconocido)
     :Mostrar "Usuario no reconocido";
+  elseif () then (complete / bloqueado_interbloqueo)
+    :Mostrar "La otra puerta de la antecámara está abierta";
+  elseif () then (complete / sin_presencia)
+    :Mostrar "El sensor ya no detecta a nadie frente a la puerta";
+  elseif () then (complete / falla_apertura)
+    :Mostrar "Tenías permiso, pero la puerta no pudo abrirse";
   elseif () then (expired)
     :Mostrar "La solicitud expiró";
   elseif () then (401)
