@@ -14,66 +14,34 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import com.controlacceso.appmovil.R
-import com.controlacceso.appmovil.data.ApiClient
-import com.controlacceso.appmovil.data.BiometricChallengeRequest
-import com.controlacceso.appmovil.data.BiometricSessionRequest
-import com.controlacceso.appmovil.data.DeviceBiometrics
 import com.controlacceso.appmovil.data.BiometricError
-import com.controlacceso.appmovil.data.LoginRequest
-import java.io.IOException
-import java.net.UnknownHostException
+import com.controlacceso.appmovil.data.DeviceBiometrics
+import com.controlacceso.appmovil.data.NewBiometricKey
 import java.security.GeneralSecurityException
 import java.security.ProviderException
-import javax.net.ssl.SSLException
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
+/**
+ * Identification (C2): ID + password, or biometrics on a linked phone. It only shows
+ * [isProcessing] and [message] from AccessUiState and calls the ViewModel through the callbacks;
+ * it never talks to the network. [localError] covers phone-side failures (Keystore, BiometricPrompt).
+ */
 @Composable
-fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
+fun IdentificationScreen(
+    isProcessing: Boolean,
+    message: UiText?,
+    biometrics: DeviceBiometrics,
+    onLogIn: (identifier: String, password: String, newKey: NewBiometricKey?) -> Unit,
+    onLogInBiometrically: (credentialId: String, signChallenge: suspend (String) -> String?) -> Unit
+) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? FragmentActivity
-    val biometrics = remember(context) { DeviceBiometrics(context) }
     val available = activity != null && biometrics.available(context)
-    var linkedCredential by remember(biometrics) { mutableStateOf(biometrics.linkedCredential()) }
+    val linkedCredential = remember(biometrics) { biometrics.linkedCredential() }
     var enableBiometrics by remember { mutableStateOf(false) }
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<UiText?>(null) }
-    val scope = rememberCoroutineScope()
-
-    fun start(operation: suspend () -> String?) {
-        if (loading) return
-        loading = true
-        error = null
-        scope.launch {
-            try {
-                val token = operation()
-                if (!token.isNullOrBlank()) {
-                    password = ""
-                    onLoggedIn(token)
-                }
-            } catch (_: UnknownHostException) {
-                error = UiText.of(R.string.error_host_not_found)
-            } catch (_: SSLException) {
-                error = UiText.of(R.string.error_https_verification)
-            } catch (_: IOException) {
-                error = UiText.of(R.string.error_raspberry_unreachable)
-            } catch (problem: BiometricError) {
-                error = problem.message?.let(UiText::Plain) ?: UiText.of(R.string.error_phone_biometrics)
-            } catch (_: GeneralSecurityException) {
-                error = UiText.of(R.string.error_phone_key)
-            } catch (_: ProviderException) {
-                error = UiText.of(R.string.error_phone_biometrics)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: IllegalStateException) {
-                error = UiText.of(R.string.error_biometric_login_incomplete)
-            } finally {
-                loading = false
-            }
-        }
-    }
+    var localError by remember { mutableStateOf<UiText?>(null) }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -87,7 +55,7 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
             onValueChange = { identifier = it },
             label = { Text(stringResource(R.string.identification_identifier_label)) },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !loading,
+            enabled = !isProcessing,
             singleLine = true
         )
 
@@ -98,7 +66,7 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
             onValueChange = { password = it },
             label = { Text(stringResource(R.string.identification_password_label)) },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !loading,
+            enabled = !isProcessing,
             singleLine = true,
             visualTransformation = PasswordVisualTransformation()
         )
@@ -108,7 +76,7 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
                 Checkbox(
                     checked = enableBiometrics,
                     onCheckedChange = { enableBiometrics = it },
-                    enabled = !loading
+                    enabled = !isProcessing
                 )
                 Text(stringResource(R.string.identification_enable_biometrics))
             }
@@ -119,73 +87,65 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
             )
         }
 
-        error?.let { message -> Text(message.asString(), color = MaterialTheme.colorScheme.error) }
+        (localError ?: message)?.let { text ->
+            Text(text.asString(), color = MaterialTheme.colorScheme.error)
+        }
         Spacer(modifier = Modifier.height(16.dp))
 
         Button(
             modifier = Modifier.fillMaxWidth(),
-            enabled = !loading && identifier.isNotBlank() && password.isNotBlank(),
+            enabled = !isProcessing && identifier.isNotBlank() && password.isNotBlank(),
             onClick = {
-                start {
-                    val newKey = if (enableBiometrics && available) biometrics.createKey() else null
-                    var saved = false
+                localError = null
+                val newKey = if (enableBiometrics && available) {
                     try {
-                        val response = ApiClient.service.login(
-                            LoginRequest(identifier.trim(), password, newKey?.publicKey)
-                        )
-                        val session = response.body()
-                        if (!response.isSuccessful || session?.token.isNullOrBlank()) {
-                            error = loginMessage(response.code(), biometric = false)
-                            return@start null
-                        }
-                        if (newKey != null) {
-                            val id = session?.biometricCredentialId
-                            if (id.isNullOrBlank()) {
-                                error = UiText.of(R.string.login_biometric_link_not_confirmed)
-                                enableBiometrics = false
-                                return@start null
-                            }
-                            biometrics.save(id, newKey.alias)
-                            saved = true
-                            linkedCredential = biometrics.linkedCredential()
-                        }
-                        session?.token
-                    } finally {
-                        if (newKey != null && !saved) biometrics.discard(newKey.alias)
+                        biometrics.createKey()
+                    } catch (_: GeneralSecurityException) {
+                        localError = UiText.of(R.string.error_phone_key)
+                        return@Button
+                    } catch (_: ProviderException) {
+                        localError = UiText.of(R.string.error_phone_biometrics)
+                        return@Button
                     }
+                } else {
+                    null
                 }
+                onLogIn(identifier.trim(), password, newKey)
             }
         ) {
-            Text(stringResource(if (loading) R.string.identification_verifying else R.string.identification_login_password))
+            Text(
+                stringResource(
+                    if (isProcessing) R.string.identification_verifying else R.string.identification_login_password
+                )
+            )
         }
 
-        val credential = linkedCredential
-        if (activity != null && available && credential != null) {
+        if (activity != null && available && linkedCredential != null) {
             OutlinedButton(
                 onClick = {
                     password = ""
-                    start {
-                        val challenge = ApiClient.service.createBiometricChallenge(
-                            BiometricChallengeRequest(credential.id)
-                        )
-                        val challengeValue = challenge.body()?.challenge
-                        if (!challenge.isSuccessful || challengeValue.isNullOrBlank()) {
-                            error = loginMessage(challenge.code(), biometric = true)
-                            return@start null
+                    localError = null
+                    onLogInBiometrically(linkedCredential.id) { challenge ->
+                        try {
+                            biometrics.signWithBiometrics(activity, linkedCredential.alias, challenge)
+                        } catch (cancellation: CancellationException) {
+                            throw cancellation
+                        } catch (problem: BiometricError) {
+                            localError = problem.message?.let(UiText::Plain) ?: UiText.of(R.string.error_phone_biometrics)
+                            null
+                        } catch (_: GeneralSecurityException) {
+                            localError = UiText.of(R.string.error_phone_key)
+                            null
+                        } catch (_: ProviderException) {
+                            localError = UiText.of(R.string.error_phone_biometrics)
+                            null
+                        } catch (_: Exception) {
+                            localError = UiText.of(R.string.error_biometric_login_incomplete)
+                            null
                         }
-                        val signature = biometrics.signWithBiometrics(activity, credential.alias, challengeValue)
-                        val response = ApiClient.service.loginBiometrically(
-                            BiometricSessionRequest(challengeValue, signature)
-                        )
-                        val token = response.body()?.token
-                        if (!response.isSuccessful || token.isNullOrBlank()) {
-                            error = loginMessage(response.code(), biometric = true)
-                            return@start null
-                        }
-                        token
                     }
                 },
-                enabled = !loading,
+                enabled = !isProcessing,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.identification_login_biometrics))
@@ -193,12 +153,3 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
         }
     }
 }
-
-private fun loginMessage(code: Int, biometric: Boolean): UiText = UiText.of(
-    when (code) {
-        401 -> if (biometric) R.string.login_invalid_biometric_credential else R.string.login_invalid_credentials
-        429 -> R.string.login_too_many_attempts
-        503 -> R.string.login_auth_unavailable
-        else -> R.string.login_failed
-    }
-)
