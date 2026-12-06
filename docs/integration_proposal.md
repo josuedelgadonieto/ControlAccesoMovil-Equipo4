@@ -16,12 +16,12 @@ The Android app (Kotlin, Jetpack Compose) already supports **two doors** (`EXTER
 - The app **never** decides permissions and **never** controls motors (project rule).
 - Until the real integration, it is tested against our [mock server](../mock_server/README.md), which also simulates the interlock. The mock is removed at final integration.
 
-What we know of the other teams (checked 2026-12-05):
+What we know of the other teams (checked 2026-12-06):
 
 | Team | Repo | What is ready |
 | :--- | :--- | :--- |
 | 1 — Mock-up and interlock | [ZubScale/equipo1-Maqueta-e-interbloqueo](https://github.com/ZubScale/equipo1-Maqueta-e-interbloqueo) | Interlock, one PIR inside the airlock, interior door requires presence, alarm, sounds. No network API (not needed if it runs inside the node). |
-| 2 — Door nodes | [GustavoNCC/Proyecto-Final-CASE](https://github.com/GustavoNCC/Proyecto-Final-CASE) | Repo still empty. Agreed "API contract v1" with Team 3 (we have not seen the document). |
+| 2 — Door nodes | [GustavoNCC/Proyecto-Final-CASE](https://github.com/GustavoNCC/Proyecto-Final-CASE) | Node configuration merged (one Raspberry Pi for both doors, Team 1 code unchanged, Team 3 server on 8443 with a node token). Main node code and face recognition in open PRs (#2, #3). Command channel still disabled (`[comandos] habilitado = false`). Their PR #2 also starts a mobile HTTPS API on the node (`[api_local]`), which this flow does not use (see Team 2 below). |
 | 3 — Central server | [Gowrgie/CentralServerInformationManagement](https://github.com/Gowrgie/CentralServerInformationManagement) | Node API v1 (`/api/v1/access-requests`, `/api/v1/events/sync`, node tokens, TLS 8443). Mobile routes `/auth/login`, `/auth/logout`, `GET /presence`, `POST /access/mobile`, `GET /access/mobile/{requestId}`. Node command channel and presence reporting (CSIM-19). |
 
 ---
@@ -31,6 +31,7 @@ What we know of the other teams (checked 2026-12-05):
 We adopt the flow Team 3 already designed in
 [`diagrams/BPMN-Access-Request.md`](https://github.com/Gowrgie/CentralServerInformationManagement/blob/main/diagrams/BPMN-Access-Request.md):
 **the app talks to the central server, and the server notifies the door node.**
+**The app never connects to a door node.**
 The app adapts to Team 3's routes (issue #39). We only ask for what the app needs to meet the rubric.
 
 ```
@@ -80,6 +81,8 @@ What the app changed (Team 4, issue #39):
 | 3.7 | Confirm which version is current: the integration guide (`.docx`, HTTP on port 8000, `/access/node`) or the repository (TLS on 8443, `/api/v1/...` for nodes). The mobile routes are the same in both. | The app must point to the right host, port and certificate. |
 
 ### Team 2 — Door nodes
+
+> **The app never connects to the node.** The node does not need a mobile API (`[api_local]`, `ServidorApiMovil`): it only talks to Team 3's server. The app gets presence and results from that server.
 
 Team 3 already has the server side ready. Your node must call these routes (TLS 8443, node token):
 
@@ -155,7 +158,7 @@ Pending:
 
 ## Appendix A — Original contract of the recovered app
 
-The app recovered from [Gowrgie/ControlAccesoLocal](https://github.com/Gowrgie/ControlAccesoLocal) (one Raspberry Pi, one door) uses [`mobile_api_contract.md`](./mobile_api_contract.md). `RemoteAccessRepository` and `NetworkTopology` (#8) already extend this contract with two-door support (`CentralServer` / `NodePerDoor`), while final Team 3 routes and TLS certificate are confirmed in issue #2.
+The app recovered from [Gowrgie/ControlAccesoLocal](https://github.com/Gowrgie/ControlAccesoLocal) (one Raspberry Pi, one door) uses [`mobile_api_contract.md`](./mobile_api_contract.md). **Historical:** in that project the app talked directly to the Raspberry Pi. That is **not** the flow of this project (see section 2). The app's `NodePerDoor` topology comes from that stage and will be removed when the app adapts to Team 3's routes.
 
 | Operation | Route |
 | :--- | :--- |
@@ -168,11 +171,10 @@ The app recovered from [Gowrgie/ControlAccesoLocal](https://github.com/Gowrgie/C
 
 ## Appendix B — Mock server
 
-[`mock_server/mock_server.py`](../mock_server/mock_server.py) implements both topologies so the app can be developed without the other teams:
+[`mock_server/mock_server.py`](../mock_server/mock_server.py) mimics Team 3's mobile routes (`/auth/login`, `/auth/logout`, `/presence`, `/access/mobile`, `/access/mobile/{requestId}`) so the app can be developed without the other teams:
 
-| Mode | Command |
-| :--- | :--- |
-| Central server (`door` in the request) | `python mock_server/mock_server.py --mode central --port 8000` |
-| One node per door | `--mode node --door exterior --port 8001` and `--mode node --door interior --port 8002` |
+```bash
+python mock_server/mock_server.py --port 8000
+```
 
-It simulates presence, the interlock (`/_sim/door`), physical outcomes and `429`/`503` failures from `/_sim/`. Permissions are decided by the mock, never by the app. It is removed at final integration ([procedure](../mock_server/README.md#removal-at-final-integration)).
+After `authorized` it also plays the door node: it acks the physical outcome (`door opened`, `interlock blocked`, `opening failed`, `no presence`). From `/_sim/` it simulates presence, the interlock, an offline node, forced results and `503` failures. Permissions are decided by the mock, never by the app. It is removed at final integration ([procedure](../mock_server/README.md#removal-at-final-integration)).
