@@ -35,7 +35,9 @@ Use US English (`authorize`, `color`). Keep the domain vocabulary of the project
 | `uml/01_casos_de_uso.puml` | `uml/01_use_cases.puml` |
 | `uml/02_diagrama_clases.puml` | `uml/02_class_diagram.puml` |
 | `mock_server/servidor_simulado.py` | `mock_server/mock_server.py` |
-| `documentacion/` | `docs/` (only if the team agrees; otherwise keep the folder name) |
+| `documentacion/` | `docs/` |
+| `documentacion/trazabilidad_recuperacion.md` | `docs/recovery_traceability.md` |
+| `documentacion/contrato_integracion_propuesto.md` | `docs/integration_proposal.md` |
 
 Package `com.controlacceso.appmovil` stays (changing the applicationId breaks installs and CI artifacts).
 
