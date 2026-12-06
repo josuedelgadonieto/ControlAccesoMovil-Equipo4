@@ -98,18 +98,18 @@ What the app changes (Team 4, issue #8):
 
 ## 4. Result vocabulary
 
-| Contract v1 (wire) | Produced by | Mock-up (Team 1) | App (`ResultadoAcceso`) | Shown to the user |
+| Contract v1 (wire) | Produced by | Mock-up (Team 1) | App (`AccessResult`) | Shown to the user |
 | :--- | :--- | :--- | :--- | :--- |
-| `authorized` / `door opened` | server / node | door opens | `AUTORIZADO` | Access granted |
-| `no permission` | server | — | `SIN_PERMISO` | No permission for this door |
-| `not recognized` | server | — | `NO_RECONOCIDO` | Could not identify you |
-| `system error` | server | — | `ERROR_SISTEMA` | System error, try again |
-| `interlock blocked` | node | `BLOQUEADO_INTERBLOQUEO` | `BLOQUEADO_INTERBLOQUEO` | The other door is open |
-| `no presence` | node | `BLOQUEADO_SIN_PRESENCIA` | `SIN_PRESENCIA` | Nobody detected at the door |
-| `opening failed` | node | — | `FALLA_APERTURA` | Door could not open |
+| `authorized` / `door opened` | server / node | door opens | `AUTHORIZED` | Access granted |
+| `no permission` | server | — | `NO_PERMISSION` | No permission for this door |
+| `not recognized` | server | — | `NOT_RECOGNIZED` | Could not identify you |
+| `system error` | server | — | `SYSTEM_ERROR` | System error, try again |
+| `interlock blocked` | node | `BLOQUEADO_INTERBLOQUEO` | `INTERLOCK_BLOCKED` | The other door is open |
+| `no presence` | node | `BLOQUEADO_SIN_PRESENCIA` | `NO_PRESENCE` | Nobody detected at the door |
+| `opening failed` | node | — | `OPENING_FAILED` | Door could not open |
 | *(missing)* | node | `BLOQUEADO_ALARMA` | *(pending, see 1.2)* | — |
 
-App names will change to English in issue #20 (glossary in [`glossary.md`](./glossary.md)); wire codes do not change.
+App names match the English glossary in [`glossary.md`](./glossary.md) (#20); wire codes do not change.
 
 ---
 
@@ -139,7 +139,7 @@ Pending:
 
 ## Appendix A — Original contract of the recovered app
 
-The app recovered from [Gowrgie/ControlAccesoLocal](https://github.com/Gowrgie/ControlAccesoLocal) (one Raspberry Pi, one door) uses [`mobile_api_contract.md`](./mobile_api_contract.md). It is the API the current `ApiService.kt` still calls; issue #8 replaces it with the agreed one.
+The app recovered from [Gowrgie/ControlAccesoLocal](https://github.com/Gowrgie/ControlAccesoLocal) (one Raspberry Pi, one door) uses [`mobile_api_contract.md`](./mobile_api_contract.md). `RemoteAccessRepository` and `NetworkTopology` (#8) already extend this contract with two-door support (`CentralServer` / `NodePerDoor`), while final Team 3 routes and TLS certificate are confirmed in issue #2.
 
 | Operation | Route |
 | :--- | :--- |
