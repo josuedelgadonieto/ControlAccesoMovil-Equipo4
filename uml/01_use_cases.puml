@@ -1,0 +1,85 @@
+@startuml 01_use_cases
+' Use case diagram — Team 4, package "04 - Mobile app and UML" (C7)
+' Based on documentacion/uml_use_cases.md (ControlAccesoLocal) and adapted to the
+' airlock with two doors: door selection, PIR presence per door, request follow-up,
+' expired request and blocked door were added.
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor<<new>> #E8F4FD
+  BorderColor<<new>> #1A5490
+}
+
+actor "Registered user" as User
+actor "Access system\n(central server and door node)" as System <<system>>
+actor "Android biometric\nservice" as Biometrics <<system>>
+
+rectangle "Mobile access control app" {
+  usecase "Log in" as UC_LogIn
+  usecase "Log in with\nID and password" as UC_Password
+  usecase "Log in with\nbiometrics" as UC_Bio
+  usecase "Link this phone" as UC_Link
+
+  usecase "Select door\n(exterior / interior)" as UC_Door <<new>>
+  usecase "Check PIR presence\nat the door" as UC_PIR <<new>>
+  usecase "Request access" as UC_Request
+  usecase "Follow the request" as UC_Follow <<new>>
+  usecase "Use secure local\nconnection" as UC_Connection
+
+  usecase "View access result" as UC_Result
+  usecase "View technical failure" as UC_Failure
+  usecase "View expired request" as UC_Expired <<new>>
+  usecase "View blocked door\n(interlock / no presence)" as UC_Blocked <<new>>
+  usecase "Return to idle state" as UC_Idle
+}
+
+' --- User associations ---
+User --> UC_LogIn
+User --> UC_Door
+User --> UC_Request
+User --> UC_Result
+
+' --- Identification (C2) ---
+UC_Password --|> UC_LogIn
+UC_Bio --|> UC_LogIn
+UC_Link .> UC_Password : <<extend>>
+UC_LogIn .> UC_Connection : <<include>>
+
+' --- Request enabled by presence (C2, C3, C4) ---
+UC_Request .> UC_Door : <<include>>
+UC_Request .> UC_PIR : <<include>>
+UC_Request .> UC_Follow : <<include>>
+UC_Request .> UC_Connection : <<include>>
+UC_Follow .> UC_Result : <<include>>
+
+' --- Results, errors and stable state (C5) ---
+UC_Failure .> UC_Result : <<extend>>
+UC_Expired .> UC_Result : <<extend>>
+UC_Blocked .> UC_Result : <<extend>>
+UC_Result .> UC_Idle : <<include>>
+
+' --- External systems: the system decides, the app only shows ---
+UC_LogIn -- System
+UC_PIR -- System
+UC_Request -- System
+UC_Follow -- System
+UC_Bio -- Biometrics
+
+note right of UC_Request
+  The app does not decide permissions or drive motors.
+  The central server checks the user and the door and
+  answers: authorized, no permission, not recognized
+  or system error. The door node can also report a
+  physical result: interlock blocked (the other door
+  is still open), no presence or opening failed.
+end note
+
+note bottom of UC_PIR
+  Without presence on the PIR of the
+  selected door, "Request access"
+  stays disabled.
+end note
+
+@enduml
