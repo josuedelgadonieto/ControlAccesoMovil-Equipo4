@@ -24,7 +24,7 @@ import android.util.Log
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 
-private const val TIMEOUT_SOLICITUD_MS = 20_000L
+private const val REQUEST_TIMEOUT_MS = 20_000L
 object Routes {
     const val IDENTIFICATION = "identification"
     const val REQUEST = "request"
@@ -33,34 +33,34 @@ object Routes {
 
 @Composable
 fun AppNavigation(navController: NavHostController = rememberNavController()) {
-    var tokenSesion by remember { mutableStateOf<String?>(null) }
-    var solicitudId by remember { mutableStateOf<String?>(null) }
-    var envioIntentado by remember { mutableStateOf(false) }
+    var sessionToken by remember { mutableStateOf<String?>(null) }
+    var requestId by remember { mutableStateOf<String?>(null) }
+    var submissionAttempted by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
-    val nuevaSesion: (String) -> Unit = { token ->
-        tokenSesion = token
-        solicitudId = null
-        envioIntentado = false
+    val newSession: (String) -> Unit = { token ->
+        sessionToken = token
+        requestId = null
+        submissionAttempted = false
         navController.navigate(Routes.REQUEST) {
             popUpTo(Routes.IDENTIFICATION)
             launchSingleTop = true
         }
     }
 
-    fun volverAlInicio() {
-        val token = tokenSesion
+    fun returnToStart() {
+        val token = sessionToken
 
-        tokenSesion = null
-        solicitudId = null
-        envioIntentado = false
+        sessionToken = null
+        requestId = null
+        submissionAttempted = false
         navController.popBackStack(Routes.IDENTIFICATION, inclusive = false)
 
         if (token != null) {
             scope.launch {
                 try {
-                    val respuesta = ApiClient.service.logout("Bearer $token")
-                    Log.i("ControlAccesoSesion", "Cierre de sesión HTTP ${respuesta.code()}")
+                    val response = ApiClient.service.logout("Bearer $token")
+                    Log.i("ControlAccesoSesion", "Cierre de sesión HTTP ${response.code()}")
                 } catch (_: IOException) {
                     Log.w("ControlAccesoSesion", "La Raspberry Pi no confirmó el cierre de sesión")
                 }
@@ -72,72 +72,72 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         startDestination = Routes.IDENTIFICATION
     ) {
         composable(Routes.IDENTIFICATION) {
-            IdentificationScreen(onLoggedIn = nuevaSesion)
+            IdentificationScreen(onLoggedIn = newSession)
         }
 
         composable(Routes.REQUEST) {
-            val token = tokenSesion
+            val token = sessionToken
             if (token == null) {
                 LaunchedEffect(Unit) {
                     navController.popBackStack(Routes.IDENTIFICATION, inclusive = false)
                 }
                 return@composable
             }
-            BackHandler { volverAlInicio() }
+            BackHandler { returnToStart() }
             
 
-            var presenciaDetectada by remember(token) { mutableStateOf(false) }
-            var mensajePresencia by remember(token) { mutableStateOf<String?>(null) }
+            var presenceDetected by remember(token) { mutableStateOf(false) }
+            var presenceMessage by remember(token) { mutableStateOf<String?>(null) }
 
             LaunchedEffect(token) {
                 while (true) {
-                    var esperaMs = 1_000L
+                    var waitMs = 1_000L
 
                     try {
-                        val respuesta = ApiClient.service.getPresence("Bearer $token")
+                        val response = ApiClient.service.getPresence("Bearer $token")
 
-                        when (respuesta.code()) {
+                        when (response.code()) {
                             200 -> {
-                                presenciaDetectada = respuesta.body()?.present == true
-                                mensajePresencia = null
+                                presenceDetected = response.body()?.present == true
+                                presenceMessage = null
                             }
                             401 -> {
-                                tokenSesion = null
+                                sessionToken = null
                                 return@LaunchedEffect
                             }
                             429 -> {
-                                presenciaDetectada = false
-                                mensajePresencia = "Esperando para volver a consultar el PIR."
-                                val segundos = respuesta.headers()["Retry-After"]
+                                presenceDetected = false
+                                presenceMessage = "Esperando para volver a consultar el PIR."
+                                val seconds = response.headers()["Retry-After"]
                                     ?.toLongOrNull()
                                     ?.coerceAtLeast(1L) ?: 1L
-                                esperaMs = segundos * 1_000L
+                                waitMs = seconds * 1_000L
                             }
                             503 -> {
-                                presenciaDetectada = false
-                                mensajePresencia = "El PIR todavía no está disponible."
+                                presenceDetected = false
+                                presenceMessage = "El PIR todavía no está disponible."
                             }
                             else -> {
-                                presenciaDetectada = false
-                                mensajePresencia = "No se pudo consultar el PIR."
+                                presenceDetected = false
+                                presenceMessage = "No se pudo consultar el PIR."
                             }
                         }
                     } catch (_: IOException) {
-                        presenciaDetectada = false
-                        mensajePresencia = "No se pudo conectar con la Raspberry Pi."
+                        presenceDetected = false
+                        presenceMessage = "No se pudo conectar con la Raspberry Pi."
                     }
 
-                    delay(esperaMs)
+                    delay(waitMs)
                 }
             }
 
             RequestScreen(
-                presenceDetected = presenciaDetectada,
-                mensajePresencia = mensajePresencia,
+                presenceDetected = presenceDetected,
+                presenceMessage = presenceMessage,
                 onRequestAccess = {
-                    if (presenciaDetectada && solicitudId == null) {
-                        solicitudId = UUID.randomUUID().toString()
-                        envioIntentado = false
+                    if (presenceDetected && requestId == null) {
+                        requestId = UUID.randomUUID().toString()
+                        submissionAttempted = false
                         navController.navigate(Routes.RESULT) {
                             launchSingleTop = true
                         }
@@ -147,8 +147,8 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         }
 
         composable(Routes.RESULT) {
-            val token = tokenSesion
-            val id = solicitudId
+            val token = sessionToken
+            val id = requestId
             if (token == null || id == null) {
                 LaunchedEffect(Unit) {
                     navController.popBackStack(Routes.IDENTIFICATION, inclusive = false)
@@ -156,10 +156,10 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 return@composable
             }
 
-            var resultado by remember(id) { mutableStateOf("pending") }
-            var mensaje by remember(id) { mutableStateOf<String?>(null) }
-            var procesando by remember(id) { mutableStateOf(true) }
-            var puedeConsultar by remember(id) { mutableStateOf(false) }
+            var result by remember(id) { mutableStateOf("pending") }
+            var message by remember(id) { mutableStateOf<String?>(null) }
+            var isProcessing by remember(id) { mutableStateOf(true) }
+            var canCheckStatus by remember(id) { mutableStateOf(false) }
             var revision by remember(id) { mutableStateOf(0) }
 
             val bearer = "Bearer $token"
@@ -167,21 +167,21 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
 
 
             BackHandler {
-                if (!procesando) {
-                    volverAlInicio()
+                if (!isProcessing) {
+                    returnToStart()
                 }
             }
 
             LaunchedEffect(token, id, revision) {
-                procesando = true
-                puedeConsultar = false
-                resultado = "pending"
-                mensaje = null
+                isProcessing = true
+                canCheckStatus = false
+                result = "pending"
+                message = null
 
                 try {
-                    if (!envioIntentado) {
-                        envioIntentado = true
-                        val envio = try {
+                    if (!submissionAttempted) {
+                        submissionAttempted = true
+                        val submission = try {
                             ApiClient.service.createAccessRequest(
                                 bearer,
                                 AccessRequestCreate(id)
@@ -190,125 +190,125 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                             null
                         }
 
-                        when (envio?.code()) {
+                        when (submission?.code()) {
                             null, 202, 409 -> Unit
                             401 -> {
-                                resultado = "error_sistema"
-                                mensaje = "La sesión venció. Vuelve a iniciar sesión."
+                                result = "error_sistema"
+                                message = "La sesión venció. Vuelve a iniciar sesión."
                                 return@LaunchedEffect
                             }
                             403 -> {
-                                resultado = "error_sistema"
-                                mensaje = "La Raspberry Pi rechazó la solicitud. Comprueba la presencia y tu sesión."
+                                result = "error_sistema"
+                                message = "La Raspberry Pi rechazó la solicitud. Comprueba la presencia y tu sesión."
                                 return@LaunchedEffect
                             }
                             429 -> {
-                                resultado = "error_sistema"
-                                val segundos = envio?.headers()?.get("Retry-After")
-                                mensaje = if (segundos != null) {
-                                    "Demasiadas solicitudes. Espera $segundos segundos."
+                                result = "error_sistema"
+                                val seconds = submission?.headers()?.get("Retry-After")
+                                message = if (seconds != null) {
+                                    "Demasiadas solicitudes. Espera $seconds segundos."
                                 } else {
                                     "Demasiadas solicitudes. Espera antes de intentar de nuevo."
                                 }
                                 return@LaunchedEffect
                             }
                             503 -> {
-                                resultado = "error_sistema"
-                                mensaje = "El controlador no está disponible. Intenta otro método de acceso."
+                                result = "error_sistema"
+                                message = "El controlador no está disponible. Intenta otro método de acceso."
                                 return@LaunchedEffect
                             }
                             else -> {
-                                resultado = "error_sistema"
-                                mensaje = "No se pudo confirmar el envío de la solicitud."
-                                puedeConsultar = true
+                                result = "error_sistema"
+                                message = "No se pudo confirmar el envío de la solicitud."
+                                canCheckStatus = true
                                 return@LaunchedEffect
                             }
                         }
                     }
 
-                    val limite = SystemClock.elapsedRealtime() + TIMEOUT_SOLICITUD_MS
-                    while (SystemClock.elapsedRealtime() < limite) {
-                        var esperaMs = 1_000L
-                        val respuesta = try {
+                    val limit = SystemClock.elapsedRealtime() + REQUEST_TIMEOUT_MS
+                    while (SystemClock.elapsedRealtime() < limit) {
+                        var waitMs = 1_000L
+                        val response = try {
                             ApiClient.service.getAccessRequestStatus(bearer, id)
                         } catch (_: IOException) {
                             null
                         }
 
-                        when (respuesta?.code()) {
+                        when (response?.code()) {
                             200 -> {
-                                val estado = respuesta?.body()
-                                when (estado?.state) {
+                                val status = response?.body()
+                                when (status?.state) {
                                     "complete" -> {
-                                        resultado = estado?.result ?: "error_sistema"
-                                        mensaje = null
+                                        result = status?.result ?: "error_sistema"
+                                        message = null
                                         return@LaunchedEffect
                                     }
                                     "expired" -> {
-                                        resultado = "expired"
-                                        mensaje = null
+                                        result = "expired"
+                                        message = null
                                         return@LaunchedEffect
                                     }
                                     "busy" -> {
-                                        mensaje = "El controlador está ocupado. Tu solicitud sigue en cola."
+                                        message = "El controlador está ocupado. Tu solicitud sigue en cola."
                                     }
-                                    else -> mensaje = "Procesando…"
+                                    else -> message = "Procesando…"
                                 }
                             }
                             401 -> {
-                                resultado = "error_sistema"
-                                mensaje = "La sesión venció. Vuelve a iniciar sesión."
+                                result = "error_sistema"
+                                message = "La sesión venció. Vuelve a iniciar sesión."
                                 return@LaunchedEffect
                             }
                             403 -> {
-                                resultado = "error_sistema"
-                                mensaje = "Esta sesión no puede consultar la solicitud."
+                                result = "error_sistema"
+                                message = "Esta sesión no puede consultar la solicitud."
                                 return@LaunchedEffect
                             }
                             429 -> {
-                                val segundos = respuesta?.headers()?.get("Retry-After")
+                                val seconds = response?.headers()?.get("Retry-After")
                                     ?.toLongOrNull()
                                     ?.coerceIn(1L, 60L) ?: 1L
-                                esperaMs = segundos * 1_000L
-                                mensaje = "Esperando para volver a consultar el estado."
+                                waitMs = seconds * 1_000L
+                                message = "Esperando para volver a consultar el estado."
                             }
                             503 -> {
-                                resultado = "error_sistema"
-                                mensaje = "El controlador no está disponible. Intenta otro método de acceso."
-                                puedeConsultar = true
+                                result = "error_sistema"
+                                message = "El controlador no está disponible. Intenta otro método de acceso."
+                                canCheckStatus = true
                                 return@LaunchedEffect
                             }
 
                         }
 
 
-                        val restanteMs = limite - SystemClock.elapsedRealtime()
-                        if (restanteMs > 0) {
-                            delay(minOf(esperaMs, restanteMs))
+                        val remainingMs = limit - SystemClock.elapsedRealtime()
+                        if (remainingMs > 0) {
+                            delay(minOf(waitMs, remainingMs))
                         }
                     }
 
-                    resultado = "error_sistema"
-                    mensaje = "Aún no se pudo confirmar el resultado. Consulta el estado de la misma solicitud."
-                    puedeConsultar = true
+                    result = "error_sistema"
+                    message = "Aún no se pudo confirmar el resultado. Consulta el estado de la misma solicitud."
+                    canCheckStatus = true
                 } finally {
-                    procesando = false
+                    isProcessing = false
                 }
             }
 
             ResultScreen(
-                result = resultado,
-                mensajeEstado = mensaje,
-                procesando = procesando,
-                onConsultarEstado = if (puedeConsultar) {
+                result = result,
+                statusMessage = message,
+                isProcessing = isProcessing,
+                onCheckStatus = if (canCheckStatus) {
                     {
-                        procesando = true
+                        isProcessing = true
                         revision += 1
                     }
                 } else {
                     null
                 },
-                onReturnToStandby = ::volverAlInicio
+                onReturnToStandby = ::returnToStart
             )
         }
     }

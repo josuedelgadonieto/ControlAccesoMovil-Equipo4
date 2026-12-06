@@ -23,18 +23,18 @@ class DeviceBiometrics(context: Context) {
     private val prefs = context.getSharedPreferences("device_biometrics", Context.MODE_PRIVATE)
     private val keyStore get() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
-    fun disponible(context: Context): Boolean =
+    fun available(context: Context): Boolean =
         BiometricManager.from(context).canAuthenticate(
             BiometricManager.Authenticators.BIOMETRIC_STRONG
         ) == BiometricManager.BIOMETRIC_SUCCESS
 
-    fun vinculada(): CredencialBiometrica? {
+    fun linkedCredential(): BiometricCredential? {
         val id = prefs.getString("id", null) ?: return null
         val alias = prefs.getString("alias", null) ?: return null
-        return CredencialBiometrica(id, alias)
+        return BiometricCredential(id, alias)
     }
 
-    fun crearClave(): ClaveBiometricaNueva {
+    fun createKey(): NewBiometricKey {
         val alias = "control_acceso_" + UUID.randomUUID()
         val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
             .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
@@ -49,40 +49,40 @@ class DeviceBiometrics(context: Context) {
             spec.setUserAuthenticationValidityDurationSeconds(-1)
         }
 
-        val generador = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore")
-        generador.initialize(spec.build())
-        val publica = generador.generateKeyPair().public.encoded
-        return ClaveBiometricaNueva(alias, Base64.encodeToString(publica, Base64.NO_WRAP))
+        val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore")
+        generator.initialize(spec.build())
+        val publicKey = generator.generateKeyPair().public.encoded
+        return NewBiometricKey(alias, Base64.encodeToString(publicKey, Base64.NO_WRAP))
     }
 
-    fun guardar(id: String, alias: String) {
-        val anterior = vinculada()
+    fun save(id: String, alias: String) {
+        val previous = linkedCredential()
         check(prefs.edit().putString("id", id).putString("alias", alias).commit())
-        if (anterior != null && anterior.alias != alias) {
-            descartar(anterior.alias)
+        if (previous != null && previous.alias != alias) {
+            discard(previous.alias)
         }
     }
 
-    fun descartar(alias: String) {
+    fun discard(alias: String) {
         runCatching { keyStore.deleteEntry(alias) }
     }
 
-    suspend fun firmar(activity: FragmentActivity, alias: String, reto: String): String =
+    suspend fun signWithBiometrics(activity: FragmentActivity, alias: String, challenge: String): String =
         suspendCancellableCoroutine { continuation ->
-            val clave = keyStore.getKey(alias, null) as? PrivateKey
-            if (clave == null) {
+            val password = keyStore.getKey(alias, null) as? PrivateKey
+            if (password == null) {
                 continuation.resumeWithException(IllegalStateException("Vuelve a activar la biometría."))
                 return@suspendCancellableCoroutine
             }
-            val firma = Signature.getInstance("SHA256withECDSA").apply { initSign(clave) }
+            val signature = Signature.getInstance("SHA256withECDSA").apply { initSign(password) }
             val executor = ContextCompat.getMainExecutor(activity)
             val prompt = BiometricPrompt(activity, executor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     if (!continuation.isActive) return
                     try {
-                        val operacion = checkNotNull(result.cryptoObject?.signature)
-                        operacion.update(reto.toByteArray(Charsets.US_ASCII))
-                        continuation.resume(Base64.encodeToString(operacion.sign(), Base64.NO_WRAP))
+                        val operation = checkNotNull(result.cryptoObject?.signature)
+                        operation.update(challenge.toByteArray(Charsets.US_ASCII))
+                        continuation.resume(Base64.encodeToString(operation.sign(), Base64.NO_WRAP))
                     } catch (error: Exception) {
                         continuation.resumeWithException(error)
                     }
@@ -90,7 +90,7 @@ class DeviceBiometrics(context: Context) {
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     if (continuation.isActive) {
-                        continuation.resumeWithException(ErrorBiometrico(errString.toString()))
+                        continuation.resumeWithException(BiometricError(errString.toString()))
                     }
                 }
             })
@@ -100,10 +100,10 @@ class DeviceBiometrics(context: Context) {
                 .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
                 .setNegativeButtonText("Usar contraseña")
                 .build()
-            prompt.authenticate(info, BiometricPrompt.CryptoObject(firma))
+            prompt.authenticate(info, BiometricPrompt.CryptoObject(signature))
         }
 }
 
-data class ClaveBiometricaNueva(val alias: String, val publica: String)
-data class CredencialBiometrica(val id: String, val alias: String)
-class ErrorBiometrico(message: String) : Exception(message)
+data class NewBiometricKey(val alias: String, val publicKey: String)
+data class BiometricCredential(val id: String, val alias: String)
+class BiometricError(message: String) : Exception(message)

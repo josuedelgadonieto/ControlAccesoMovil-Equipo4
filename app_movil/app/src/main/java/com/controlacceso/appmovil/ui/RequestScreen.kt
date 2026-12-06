@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun RequestScreen(
     presenceDetected: Boolean = false,
-    mensajePresencia: String? = null,
+    presenceMessage: String? = null,
     onRequestAccess: () -> Unit
 ) {
     Column(
@@ -19,7 +19,7 @@ fun RequestScreen(
         Text(text = "Solicitud de acceso", style = MaterialTheme.typography.headlineSmall)
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = mensajePresencia ?: if (presenceDetected) {
+            text = presenceMessage ?: if (presenceDetected) {
                 "Presencia detectada"
             } else {
                 "Esperando presencia (PIR)"

@@ -24,7 +24,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.controlacceso.appmovil.navigation.AppNavigation
 import com.controlacceso.appmovil.ui.theme.AppMovilTheme
 
-private const val PERMISO_RED_LOCAL = "android.permission.ACCESS_LOCAL_NETWORK"
+private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,7 +34,7 @@ class MainActivity : FragmentActivity() {
             AppMovilTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
-                        AccesoARedLocal { AppNavigation() }
+                        LocalNetworkAccess { AppNavigation() }
                     }
                 }
             }
@@ -43,30 +43,30 @@ class MainActivity : FragmentActivity() {
 }
 
 @Composable
-private fun AccesoARedLocal(contenido: @Composable () -> Unit) {
+private fun LocalNetworkAccess(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    fun tienePermiso(): Boolean = Build.VERSION.SDK_INT < 37 ||
-        ContextCompat.checkSelfPermission(context, PERMISO_RED_LOCAL) ==
+    fun hasPermission(): Boolean = Build.VERSION.SDK_INT < 37 ||
+        ContextCompat.checkSelfPermission(context, LOCAL_NETWORK_PERMISSION) ==
         PackageManager.PERMISSION_GRANTED
 
-    var permitido by remember { mutableStateOf(tienePermiso()) }
-    val solicitar = rememberLauncherForActivityResult(
+    var allowed by remember { mutableStateOf(hasPermission()) }
+    val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { concedido -> permitido = concedido }
+    ) { granted -> allowed = granted }
 
-    // Actualiza el estado si el usuario cambia el permiso desde Ajustes.
+    // Refreshes the state if the user changes the permission from Settings.
     DisposableEffect(lifecycleOwner, context) {
-        val observador = LifecycleEventObserver { _, evento ->
-            if (evento == Lifecycle.Event.ON_RESUME) permitido = tienePermiso()
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) allowed = hasPermission()
         }
-        lifecycleOwner.lifecycle.addObserver(observador)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observador) }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    if (permitido) {
-        contenido()
+    if (allowed) {
+        content()
     } else {
         Column(
             modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -76,7 +76,7 @@ private fun AccesoARedLocal(contenido: @Composable () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Text("Permite el acceso a la red local para iniciar sesión y solicitar acceso.")
             Spacer(Modifier.height(16.dp))
-            Button(onClick = { solicitar.launch(PERMISO_RED_LOCAL) }) {
+            Button(onClick = { permissionLauncher.launch(LOCAL_NETWORK_PERMISSION) }) {
                 Text("Permitir acceso a la red local")
             }
             TextButton(onClick = {
