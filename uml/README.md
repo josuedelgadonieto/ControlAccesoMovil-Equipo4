@@ -5,7 +5,7 @@ PlantUML sources (`.puml`) under `uml/`. They are imported into the shared Enter
 | File | Criterion | Current Status |
 |---|---|---|
 | `01_use_cases.puml` | C7 | English, matches the current flow (#22). EA Package `04` sync in `#3` |
-| `02_class_diagram.puml` | C8 | English, 1:1 with the code after `#20` (#22). Updated again after `#21` (`UiText`) and `#4`. EA sync in `#3` |
+| `02_class_diagram.puml` | C8 | English, 1:1 with the code after `#20`, `#21` (`UiText`) and `#4` (screens wired to the ViewModel). EA sync in `#3` |
 | `03_sequence_diagram.puml` | C9 | English, with Team 3's flow (app → central server → door node) and physical node outcomes (#22) |
 | `04_activity_diagram.puml` | C9 | English, with Team 3's flow and physical node outcomes (#22) |
 
@@ -46,9 +46,9 @@ Derived from [`docs/uml_use_cases.md`](../docs/uml_use_cases.md) (originally fro
 | Package | Classes / Types | Responsibility |
 |---|---|---|
 | `domain` | `AccessDoor`, `MobileSession`, `IdentifiedUser`, `PresenceState`, `RequestStatus`, `AccessResult`, `AccessRequest`, `OperationResult`, `AccessRepository` | Pure OOP domain model & repository contract (C6) |
-| `ui` | `AccessViewModel`, `AccessUiState`, `AccessScreen`, `IdentificationScreen`, `RequestScreen`, `ResultScreen` | Identification → Request → Result flow (C2, C3, C5) |
+| `ui` | `AccessViewModel`, `AccessUiState`, `AccessScreen`, `UiText`, `IdentificationScreen`, `RequestScreen`, `ResultScreen` | Identification → Request → Result flow (C2, C3, C5) |
 | `data` | `ApiService`, `ApiClient`, `DeviceBiometrics` (+ `NewBiometricKey`, `BiometricCredential`, `BiometricError`), `NetworkTopology`, `RemoteAccessRepository`, DTOs (`AccessRequestModels`, `SessionModels`) | Network topologies (`CentralServer` / `NodePerDoor`), Retrofit/TLS, Keystore biometrics (C4) |
-| `navigation` | `AppNavigation`, `Routes` | Screen navigation graph (being wired to `AccessViewModel` in `#4`) |
+| `navigation` | `AppNavigation`, `Routes` | Screen navigation driven by `AccessViewModel` (`#4`) |
 
 Design decisions captured in the class diagram:
 - `AccessViewModel` depends strictly on the **`AccessRepository` interface**, allowing JUnit unit tests to inject a fake repository and isolating any Team 2 / Team 3 API adjustments inside `data/`.
