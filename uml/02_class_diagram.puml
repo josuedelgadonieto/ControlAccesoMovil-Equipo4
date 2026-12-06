@@ -1,0 +1,331 @@
+@startuml 02_class_diagram
+' Class diagram — Team 4, package "04 - Mobile app and UML" (C8)
+' Matches the Kotlin code in app_movil/ (package com.controlacceso.appmovil) 1 to 1,
+' after the English rename (#20). Names follow docs/glossary.md.
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor<<Composable>> #EEF7EE
+}
+hide empty members
+
+' =====================================================================
+package "domain" {
+' =====================================================================
+
+  enum AccessDoor {
+    EXTERIOR
+    INTERIOR
+    --
+    + apiCode : String
+    + label : String
+    + {static} fromCode(code : String?) : AccessDoor?
+  }
+
+  class IdentifiedUser <<data>> {
+    + identifier : String
+  }
+
+  class MobileSession <<data>> {
+    + token : String
+    + expiresAtIso : String
+    + user : IdentifiedUser?
+    + biometricCredentialId : String?
+    + authorizationHeader() : String
+  }
+
+  abstract class PresenceState <<sealed>> {
+    + {abstract} door : AccessDoor
+    + allowsAccessRequest() : Boolean
+  }
+  class "PresenceState.Active" as PresActive <<data>>
+  class "PresenceState.Inactive" as PresInactive <<data>>
+  class "PresenceState.Unknown" as PresUnknown <<data>> {
+    + reason : String
+  }
+
+  enum RequestStatus {
+    PRESENT
+    PENDING
+    BUSY
+    COMPLETED
+    EXPIRED
+    --
+    + apiCode : String
+    + {static} fromCode(code : String?) : RequestStatus?
+  }
+
+  enum AccessResult {
+    AUTHORIZED
+    NO_PERMISSION
+    NOT_RECOGNIZED
+    SYSTEM_ERROR
+    INTERLOCK_BLOCKED
+    NO_PRESENCE
+    OPENING_FAILED
+    --
+    + apiCode : String
+    + message : String
+    + alternativeCodes : Array<String>
+    + isPhysicalResult : Boolean
+    + {static} fromCode(code : String?) : AccessResult?
+  }
+
+  class AccessRequest <<data>> {
+    + id : UUID
+    + door : AccessDoor
+    + status : RequestStatus
+    + result : AccessResult?
+    + isFinished() : Boolean
+    + withUpdate(newStatus, newResult) : AccessRequest
+  }
+
+  abstract class "OperationResult<T>" as OperationResult <<sealed>>
+  class "Success<T>" as OpSuccess <<data>> {
+    + data : T
+  }
+  class InvalidSession <<data>> {
+    + message : String
+  }
+  class ControlledRejection <<data>> {
+    + httpCode : Int
+    + message : String
+  }
+  class RateLimited <<data>> {
+    + retryAfterSeconds : Long
+  }
+  class TechnicalFailure <<data>> {
+    + message : String
+    + retryable : Boolean
+  }
+
+  interface AccessRepository {
+    + logIn(identifier, password, biometricPublicKey) : OperationResult<MobileSession>
+    + requestBiometricChallenge(credentialId) : OperationResult<String>
+    + logInBiometrically(challenge, signature) : OperationResult<MobileSession>
+    + logOut(session) : OperationResult<Unit>
+    + getPresence(session, door) : OperationResult<PresenceState>
+    + sendRequest(session, requestId, door) : OperationResult<AccessRequest>
+    + getRequestStatus(session, requestId, door) : OperationResult<AccessRequest>
+  }
+}
+
+' =====================================================================
+package "ui" {
+' =====================================================================
+
+  enum AccessScreen {
+    IDENTIFICATION
+    REQUEST
+    RESULT
+  }
+
+  class AccessUiState <<data>> {
+    + screen : AccessScreen
+    + session : MobileSession?
+    + selectedDoor : AccessDoor
+    + presence : PresenceState?
+    + isProcessing : Boolean
+    + request : AccessRequest?
+    + finalResult : AccessResult?
+    + message : String?
+    + canRetryStatus : Boolean
+    + canRequestAccess : Boolean
+    + isRequestExpired : Boolean
+  }
+
+  class AccessViewModel {
+    - repository : AccessRepository
+    - presenceJob : Job?
+    - requestJob : Job?
+    + uiState : StateFlow<AccessUiState>
+    + logIn(identifier, password, biometricPublicKey)
+    + logInBiometrically(credentialId, signChallenge)
+    + selectDoor(door : AccessDoor)
+    + requestAccess()
+    + retryRequestStatus()
+    + returnToIdle()
+    - handleLogInResult(result)
+    - startPresencePolling()
+    - followRequest(session, request)
+    - finish(request)
+    - technicalFailure(message, retry)
+    - sessionExpired()
+    - stopJobs()
+    + {static} factory(repository) : ViewModelProvider.Factory
+  }
+
+  class IdentificationScreen <<Composable>>
+  class RequestScreen <<Composable>>
+  class ResultScreen <<Composable>>
+}
+
+' =====================================================================
+package "data" {
+' =====================================================================
+
+  abstract class NetworkTopology <<sealed>> {
+    + {static} normalizeUrl(url : String) : String
+    + {static} fromConfig(mode, centralUrl, exteriorUrl, interiorUrl) : NetworkTopology
+  }
+  class "NetworkTopology.CentralServer" as TopoCentral <<data>> {
+    + baseUrl : String
+    + normalizedUrl : String
+  }
+  class "NetworkTopology.NodePerDoor" as TopoNodes <<data>> {
+    + authUrl : String
+    + exteriorNodeUrl : String
+    + interiorNodeUrl : String
+    + urlFor(door : AccessDoor) : String
+  }
+
+  class RemoteAccessRepository {
+    - authService : ApiService
+    - serviceForDoor : (AccessDoor) -> ApiService
+    - sendDoorInRequest : Boolean
+    - gson : Gson
+    + logIn(identifier, password, biometricPublicKey) : OperationResult<MobileSession>
+    + requestBiometricChallenge(credentialId) : OperationResult<String>
+    + logInBiometrically(challenge, signature) : OperationResult<MobileSession>
+    + logOut(session) : OperationResult<Unit>
+    + getPresence(session, door) : OperationResult<PresenceState>
+    + sendRequest(session, requestId, door) : OperationResult<AccessRequest>
+    + getRequestStatus(session, requestId, door) : OperationResult<AccessRequest>
+    - mapRequest(dto, requestId, door) : OperationResult<AccessRequest>
+    - runSafely(retryableOnIo, block) : OperationResult<T>
+    - readError(response) : String?
+    - readRetryAfter(response) : Long
+    + {static} fromTopology(topology : NetworkTopology, createService) : RemoteAccessRepository
+  }
+
+  interface ApiService <<Retrofit>> {
+    + login(request : LoginRequest) : Response<SessionResponse>
+    + createBiometricChallenge(request) : Response<BiometricChallenge>
+    + loginBiometrically(request) : Response<SessionResponse>
+    + logout(bearerToken) : Response<Unit>
+    + getPresence(bearerToken, door : String?) : Response<PresenceResponse>
+    + createAccessRequest(bearerToken, request) : Response<AccessRequestStatus>
+    + getAccessRequestStatus(bearerToken, requestId) : Response<AccessRequestStatus>
+  }
+
+  class ApiClient <<object>> {
+    - okHttpClient : OkHttpClient
+    + service : ApiService
+    + createService(baseUrl : String) : ApiService
+    + defaultTopology() : NetworkTopology
+    + createRepository(topology : NetworkTopology) : RemoteAccessRepository
+  }
+
+  class DeviceBiometrics {
+    + available(context) : Boolean
+    + linkedCredential() : BiometricCredential?
+    + createKey() : NewBiometricKey
+    + save(id, alias)
+    + discard(alias)
+    + signWithBiometrics(activity, alias, challenge) : String
+  }
+  class NewBiometricKey <<data>> {
+    + alias : String
+    + publicKey : String
+  }
+  class BiometricCredential <<data>> {
+    + id : String
+    + alias : String
+  }
+  class BiometricError <<Exception>>
+
+  class LoginRequest <<DTO>>
+  class SessionResponse <<DTO>>
+  class PresenceResponse <<DTO>>
+  class AccessRequestCreate <<DTO>> {
+    + requestId : String
+    + door : String?
+  }
+  class AccessRequestStatus <<DTO>>
+}
+
+' =====================================================================
+package "navigation" {
+' =====================================================================
+  class AppNavigation <<Composable>>
+  class Routes <<object>>
+}
+
+class MainActivity <<FragmentActivity>>
+
+' ---------------- Relationships ----------------
+
+' Domain
+MobileSession o-- "0..1" IdentifiedUser
+AccessRequest --> "1" AccessDoor
+AccessRequest --> "1" RequestStatus
+AccessRequest --> "0..1" AccessResult
+PresenceState --> "1" AccessDoor
+PresenceState <|-- PresActive
+PresenceState <|-- PresInactive
+PresenceState <|-- PresUnknown
+OperationResult <|-- OpSuccess
+OperationResult <|-- InvalidSession
+OperationResult <|-- ControlledRejection
+OperationResult <|-- RateLimited
+OperationResult <|-- TechnicalFailure
+AccessRepository ..> OperationResult : <<return>>
+AccessRepository ..> MobileSession
+AccessRepository ..> AccessRequest
+AccessRepository ..> PresenceState
+
+' Presentation (MVVM): the ViewModel only knows the repository interface (C6)
+AccessViewModel --> "1" AccessRepository
+AccessViewModel *-- "1" AccessUiState
+AccessUiState --> AccessScreen
+AccessUiState o-- "0..1" MobileSession
+AccessUiState o-- "0..1" AccessRequest
+AccessUiState o-- "0..1" PresenceState
+AccessUiState --> "0..1" AccessResult
+
+' Data
+NetworkTopology <|-- TopoCentral
+NetworkTopology <|-- TopoNodes
+AccessRepository <|.. RemoteAccessRepository
+RemoteAccessRepository --> ApiService
+RemoteAccessRepository ..> NetworkTopology : <<use>>
+ApiClient --> ApiService : creates
+ApiClient ..> RemoteAccessRepository : <<create>>
+ApiClient ..> NetworkTopology : uses
+ApiService ..> LoginRequest
+ApiService ..> SessionResponse
+ApiService ..> PresenceResponse
+ApiService ..> AccessRequestCreate
+ApiService ..> AccessRequestStatus
+DeviceBiometrics ..> NewBiometricKey : <<create>>
+DeviceBiometrics ..> BiometricCredential
+DeviceBiometrics ..> BiometricError : <<throw>>
+
+' Navigation and screens (recovered code; #4 connects them to the ViewModel)
+MainActivity --> AppNavigation
+AppNavigation --> Routes
+AppNavigation --> IdentificationScreen
+AppNavigation --> RequestScreen
+AppNavigation --> ResultScreen
+AppNavigation ..> ApiClient
+IdentificationScreen ..> DeviceBiometrics
+
+note top of AccessRepository
+  Object-oriented contract (C6): the ViewModel does not know
+  Retrofit, nor whether it talks to the central server or to
+  the door node. JUnit tests use a fake repository.
+end note
+
+note bottom of AccessResult
+  The app never decides permissions. The first four are decided
+  by the central server (Team 3); the last three are physical
+  results of the door node (Teams 1 and 2), e.g. the airlock interlock.
+end note
+
+note bottom of AppNavigation
+  The recovered navigation still calls ApiClient.service directly.
+  After #4 it depends on AccessViewModel built with ApiClient.createRepository().
+end note
+
+@enduml

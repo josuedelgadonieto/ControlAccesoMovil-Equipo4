@@ -1,7 +1,7 @@
 @startuml 03_sequence_diagram
 ' Sequence diagram — Team 4, package "04 - Mobile app and UML" (C9)
-' Based on documentacion/uml_sequence_app.md (ControlAccesoLocal), adapted to the
-' two-door airlock and to Team 3's flow (documentacion/contrato_integracion_propuesto.md,
+' Based on docs/uml_sequence_app.md (ControlAccesoLocal), adapted to the
+' two-door airlock and to Team 3's flow (docs/integration_proposal.md,
 ' section 2): the app talks only to the central server, the server notifies the door
 ' node, and the app polls the request status by requestId.
 ' Participants are the real Kotlin objects: Compose screens only observe AccessUiState
