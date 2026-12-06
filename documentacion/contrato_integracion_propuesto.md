@@ -57,7 +57,7 @@ What the app changes (Team 4, issue #8):
 | `POST /access-requests` + `GET /access-requests/{id}` | `POST /access/mobile` (+ status route, see 3.2) |
 | `GET /presence` on the Raspberry Pi | Presence route agreed with Teams 2 and 3 (3.3) |
 | `DELETE /sessions` | `POST /auth/logout` if added (3.5); otherwise the app only discards the token |
-| Biometric challenge signed by the server | Local biometric unlock only, unless Team 3 adds it (not required by the rubric) |
+| Biometric challenge signed by the server | Local biometric check on the phone **before** `/auth/login`, as Team 3's guide expects ("the identifier of the user already verified on the phone") |
 | Spanish result codes | Contract vocabulary (already supported) |
 
 ---
@@ -68,13 +68,13 @@ What the app changes (Team 4, issue #8):
 
 | # | Request | Why |
 | :---: | :--- | :--- |
-| 3.1 | **Notify the door node after a grant**, as in your BPMN ("Return grant and notify the target door node"). Agree with Team 2 how (node endpoint or node polling). | Without it the door never opens from the app. It is already part of your design. |
+| 3.1 | **Notify the door node after a grant**, as in your BPMN ("Return grant and notify the target door node"). Agree with Team 2 how (node endpoint or node polling). Note: your integration guide says the opposite ("the server sends no other instruction to the node"); which one is final? | Without it the door never opens from the app. It is already part of your BPMN. |
 | 3.2 | Accept a `requestId` in `/access/mobile` and add a route to **read the request status** (e.g. `GET /access/mobile/{requestId}`) that returns the physical outcome once the node reports it. | The app must show if the door really opened or the interlock blocked it. |
 | 3.3 | **Presence per door** for the app (e.g. `GET /presence?door=EXTERIOR`), from what the nodes report. | Criterion C3: the app enables the request only when presence is detected. |
 | 3.4 | Invalid or expired session → **`401`**; database failure → **`503`** (as in node routes). | The app must know when to log in again. Sessions live in memory and are lost on restart. |
 | 3.5 | *(Nice to have)* `POST /auth/logout` (`end_session` already exists). | Return to idle (C5) closes the session. |
 | 3.6 | Share the self-signed certificate of port 8443 and the server IP for the demo. | The app only trusts certificates it ships with. |
-| 3.7 | *(Question)* Login asks only for `identifier`. Add a password or PIN? | Anyone who knows an identifier could log in as that user. |
+| 3.7 | Confirm which version is current: the integration guide (`.docx`, HTTP on port 8000, `/access/node`) or the repository (TLS on 8443, `/api/v1/...` for nodes). The mobile routes are the same in both. | The app must point to the right host, port and certificate. |
 
 ### Team 2 — Door nodes
 
@@ -119,6 +119,7 @@ App names will change to English in issue #20 (glossary in [`glossary.md`](./glo
 | :--- | :--- | :--- | :--- |
 | 2026-12-05 | Team 3 proposal received (`/auth/login`, `/access/mobile`) | App already accepts its vocabulary and door codes. | Team 4 |
 | 2026-12-05 | Flow | Team 4 adopts Team 3's BPMN flow (app → server → node). | Team 4 |
+| 2026-12-05 | Login | Login sends only `identifier`; the app verifies the user locally (biometrics) first, as Team 3's guide says. No password or PIN requested. | Team 4 |
 | — | Server → node notification | *pending* | Teams 2, 3 |
 | — | Presence source per door | *pending* | Teams 1, 2, 3 |
 | — | Server IP and certificate | *pending* | Team 3 |
@@ -132,6 +133,7 @@ Pending:
 - [ ] Alarm result in the contract (1.2)
 - [ ] Certificate and IP (3.6)
 - [ ] Contract v1 document received (2.5)
+- [ ] Guide vs repository version confirmed (3.7)
 
 ---
 
