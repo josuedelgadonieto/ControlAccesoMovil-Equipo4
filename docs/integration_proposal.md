@@ -150,11 +150,11 @@ The app recovered from [Gowrgie/ControlAccesoLocal](https://github.com/Gowrgie/C
 
 ## Appendix B — Mock server
 
-[`mock_server/servidor_simulado.py`](../mock_server/servidor_simulado.py) implements both topologies so the app can be developed without the other teams:
+[`mock_server/mock_server.py`](../mock_server/mock_server.py) implements both topologies so the app can be developed without the other teams:
 
 | Mode | Command |
 | :--- | :--- |
-| Central server (`door` in the request) | `python mock_server/servidor_simulado.py --modo central --puerto 8000` |
-| One node per door | `--modo nodo --puerta exterior --puerto 8001` and `--modo nodo --puerta interior --puerto 8002` |
+| Central server (`door` in the request) | `python mock_server/mock_server.py --mode central --port 8000` |
+| One node per door | `--mode node --door exterior --port 8001` and `--mode node --door interior --port 8002` |
 
-It simulates presence, the interlock (`/_sim/puerta`), physical outcomes and `429`/`503` failures from `/_sim/`. Permissions are decided by the mock, never by the app. It is removed at final integration ([procedure](../mock_server/README.md#eliminación-en-la-integración-final)).
+It simulates presence, the interlock (`/_sim/door`), physical outcomes and `429`/`503` failures from `/_sim/`. Permissions are decided by the mock, never by the app. It is removed at final integration ([procedure](../mock_server/README.md#removal-at-final-integration)).
