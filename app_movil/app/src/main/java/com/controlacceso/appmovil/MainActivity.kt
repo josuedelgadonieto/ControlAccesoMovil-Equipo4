@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -72,12 +73,12 @@ private fun LocalNetworkAccess(content: @Composable () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(24.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            Text("Conectar con la Raspberry Pi", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.local_network_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(16.dp))
-            Text("Permite el acceso a la red local para iniciar sesión y solicitar acceso.")
+            Text(stringResource(R.string.local_network_description))
             Spacer(Modifier.height(16.dp))
             Button(onClick = { permissionLauncher.launch(LOCAL_NETWORK_PERMISSION) }) {
-                Text("Permitir acceso a la red local")
+                Text(stringResource(R.string.local_network_allow))
             }
             TextButton(onClick = {
                 context.startActivity(Intent(
@@ -85,7 +86,7 @@ private fun LocalNetworkAccess(content: @Composable () -> Unit) {
                     Uri.parse("package:" + context.packageName)
                 ))
             }) {
-                Text("Abrir permisos en Ajustes")
+                Text(stringResource(R.string.local_network_open_settings))
             }
         }
     }

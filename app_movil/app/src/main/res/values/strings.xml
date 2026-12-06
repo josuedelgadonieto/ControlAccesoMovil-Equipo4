@@ -1,3 +1,85 @@
 <resources>
     <string name="app_name">AppMovil</string>
+
+    <!-- Local network permission (MainActivity) -->
+    <string name="local_network_title">Connect to the Raspberry Pi</string>
+    <string name="local_network_description">Allow local network access to log in and request access.</string>
+    <string name="local_network_allow">Allow local network access</string>
+    <string name="local_network_open_settings">Open permissions in Settings</string>
+
+    <!-- Doors (AccessDoor) -->
+    <string name="door_exterior">Exterior door</string>
+    <string name="door_interior">Interior door</string>
+
+    <!-- Identification screen -->
+    <string name="identification_title">Identification</string>
+    <string name="identification_identifier_label">Identifier</string>
+    <string name="identification_password_label">Password</string>
+    <string name="identification_enable_biometrics">Enable biometrics on this phone</string>
+    <string name="identification_biometrics_unavailable">Strong biometrics are not available on this phone.</string>
+    <string name="identification_verifying">Verifying…</string>
+    <string name="identification_login_password">Log in with ID and password</string>
+    <string name="identification_login_biometrics">Log in with biometrics</string>
+    <string name="biometric_prompt_title">Confirm your identity</string>
+    <string name="biometric_prompt_use_password">Use password</string>
+
+    <!-- Log in messages -->
+    <string name="login_missing_fields">Enter your identifier and password.</string>
+    <string name="login_invalid_credentials">Incorrect identifier or password.</string>
+    <string name="login_invalid_biometric_credential">The biometric credential is not valid. Try again or use your password.</string>
+    <string name="login_too_many_attempts">Too many attempts. Wait before trying again.</string>
+    <string name="login_too_many_attempts_seconds">Too many attempts. Wait %1$d seconds.</string>
+    <string name="login_auth_unavailable">The authentication service is not available.</string>
+    <string name="login_failed">Could not log in.</string>
+    <string name="login_connection_failed">Could not connect to the system. Try another access method.</string>
+    <string name="login_biometric_cancelled">Biometric log in cancelled.</string>
+    <string name="login_biometric_link_not_confirmed">The server did not confirm the biometric link. You can log in with your password.</string>
+    <string name="error_host_not_found">raspberrypi.local was not found on the network.</string>
+    <string name="error_https_verification">Could not verify the HTTPS connection with the Raspberry Pi.</string>
+    <string name="error_raspberry_unreachable">Could not connect to the Raspberry Pi.</string>
+    <string name="error_phone_key">Could not use the phone key. Log in with your password to enable biometrics again.</string>
+    <string name="error_phone_biometrics">The phone could not use biometrics. You can log in with your password.</string>
+    <string name="error_biometric_login_incomplete">Biometric log in could not be completed. You can log in with your password.</string>
+
+    <!-- Request screen and PIR presence -->
+    <string name="request_title">Access request</string>
+    <string name="request_presence_detected">Presence detected</string>
+    <string name="request_waiting_presence">Waiting for presence (PIR)</string>
+    <string name="request_button">Request access</string>
+    <string name="presence_waiting_retry">Waiting to query the presence sensor again.</string>
+    <string name="presence_sensor_not_ready">The presence sensor is not available yet.</string>
+    <string name="presence_query_failed">Could not query the presence sensor.</string>
+    <string name="presence_sensor_unavailable_exterior">The exterior door sensor is not available.</string>
+    <string name="presence_sensor_unavailable_interior">The interior door sensor is not available.</string>
+
+    <!-- Request processing -->
+    <string name="request_sending">Sending request…</string>
+    <string name="request_processing">Processing…</string>
+    <string name="request_checking">Checking…</string>
+    <string name="request_controller_busy">The controller is busy. Your request is still in the queue.</string>
+    <string name="request_controller_unavailable">The controller is not available. Try another access method.</string>
+    <string name="request_not_accepted">The system did not accept the request: %1$s</string>
+    <string name="request_rejected">The Raspberry Pi rejected the request. Check presence and your session.</string>
+    <string name="request_too_many">Too many requests. Wait before trying again.</string>
+    <string name="request_too_many_seconds">Too many requests. Wait %1$d seconds.</string>
+    <string name="request_submission_unconfirmed">The request submission could not be confirmed.</string>
+    <string name="request_status_forbidden">This session cannot check the request.</string>
+    <string name="request_status_waiting_retry">Waiting to check the status again.</string>
+    <string name="request_result_unconfirmed">The result could not be confirmed yet. Check the status of the same request.</string>
+    <string name="request_expired_retry">The request expired without a response. You can try again.</string>
+    <string name="session_expired">Your session expired. Log in again.</string>
+
+    <!-- Result screen -->
+    <string name="result_title">Result</string>
+    <string name="result_check_status">Check status</string>
+    <string name="result_back_to_start">Back to start</string>
+
+    <!-- Access results (AccessResult) -->
+    <string name="result_authorized">Access authorized. You may enter.</string>
+    <string name="result_no_permission">You do not have permission for this door.</string>
+    <string name="result_not_recognized">The system could not identify you.</string>
+    <string name="result_system_error">The system could not process the request. Try again or use another access method.</string>
+    <string name="result_interlock_blocked">The other airlock door is open. Wait until it closes and try again.</string>
+    <string name="result_no_presence">The sensor no longer detects anyone in front of the door. Come closer and try again.</string>
+    <string name="result_opening_failed">You had permission, but the door could not open. Notify the lab supervisor.</string>
 </resources>

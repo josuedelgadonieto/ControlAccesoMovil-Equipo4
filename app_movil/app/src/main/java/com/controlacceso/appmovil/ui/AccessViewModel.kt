@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.controlacceso.appmovil.R
 import com.controlacceso.appmovil.domain.PresenceState
 import com.controlacceso.appmovil.domain.RequestStatus
 import com.controlacceso.appmovil.domain.AccessDoor
@@ -30,7 +31,8 @@ enum class AccessScreen { IDENTIFICATION, REQUEST, RESULT }
  * Immutable state observed by the UI. The app only shows what the system decides:
  * [finalResult] always comes from the system (server decision or node physical result,
  * such as the interlock), except [AccessResult.SYSTEM_ERROR], which the app uses for technical
- * failures and never as "access denied". [AccessResult.message] gives the text to show.
+ * failures and never as "access denied". [AccessResult.messageRes] gives the text to show and
+ * [message] is a [UiText] so the screen resolves it from strings.xml (#21).
  */
 data class AccessUiState(
     val screen: AccessScreen = AccessScreen.IDENTIFICATION,
@@ -40,7 +42,7 @@ data class AccessUiState(
     val isProcessing: Boolean = false,
     val request: AccessRequest? = null,
     val finalResult: AccessResult? = null,
-    val message: String? = null,
+    val message: UiText? = null,
     val canRetryStatus: Boolean = false
 ) {
     /** The request button is enabled only with active PIR presence at the selected door (C3). */
@@ -75,7 +77,7 @@ class AccessViewModel(
     fun logIn(identifier: String, password: String, biometricPublicKey: String? = null) {
         if (_uiState.value.isProcessing) return
         if (identifier.isBlank() || password.isBlank()) {
-            _uiState.update { it.copy(message = "Escribe tu identificador y tu clave.") }
+            _uiState.update { it.copy(message = UiText.of(R.string.login_missing_fields)) }
             return
         }
         _uiState.update { it.copy(isProcessing = true, message = null) }
@@ -98,7 +100,7 @@ class AccessViewModel(
                 is OperationResult.Success -> {
                     val signature = signChallenge(challenge.data)
                     if (signature == null) {
-                        _uiState.update { it.copy(isProcessing = false, message = "Ingreso biométrico cancelado.") }
+                        _uiState.update { it.copy(isProcessing = false, message = UiText.of(R.string.login_biometric_cancelled)) }
                     } else {
                         handleLogInResult(repository.logInBiometrically(challenge.data, signature))
                     }
@@ -122,14 +124,14 @@ class AccessViewModel(
             }
             is OperationResult.InvalidSession,
             is OperationResult.ControlledRejection ->
-                _uiState.update { it.copy(isProcessing = false, message = "Identificador o clave incorrectos.") }
+                _uiState.update { it.copy(isProcessing = false, message = UiText.of(R.string.login_invalid_credentials)) }
             is OperationResult.RateLimited ->
                 _uiState.update {
-                    it.copy(isProcessing = false, message = "Demasiados intentos. Espera ${result.retryAfterSeconds} segundos.")
+                    it.copy(isProcessing = false, message = UiText.of(R.string.login_too_many_attempts_seconds, result.retryAfterSeconds))
                 }
             is OperationResult.TechnicalFailure ->
                 _uiState.update {
-                    it.copy(isProcessing = false, message = "No se pudo conectar con el sistema. Intenta otro método de acceso.")
+                    it.copy(isProcessing = false, message = UiText.of(R.string.login_connection_failed))
                 }
         }
     }
@@ -160,18 +162,18 @@ class AccessViewModel(
                     }
                     is OperationResult.RateLimited -> {
                         waitMs = r.retryAfterSeconds.coerceIn(1L, 60L) * 1_000L
-                        _uiState.update { it.copy(message = "Esperando para volver a consultar el sensor.") }
+                        _uiState.update { it.copy(message = UiText.of(R.string.presence_waiting_retry)) }
                     }
                     is OperationResult.TechnicalFailure ->
                         _uiState.update {
                             it.copy(
                                 presence = PresenceState.Unknown(door, r.message),
-                                message = "El sensor de ${door.label.lowercase()} no está disponible."
+                                message = UiText.of(door.sensorUnavailableRes())
                             )
                         }
                     is OperationResult.ControlledRejection ->
                         _uiState.update {
-                            it.copy(presence = PresenceState.Unknown(door, r.message), message = r.message)
+                            it.copy(presence = PresenceState.Unknown(door, r.message), message = UiText.Plain(r.message))
                         }
                 }
                 delay(waitMs)
@@ -190,7 +192,7 @@ class AccessViewModel(
         _uiState.update {
             it.copy(
                 screen = AccessScreen.RESULT, isProcessing = true, request = request,
-                finalResult = null, message = "Enviando solicitud…", canRetryStatus = false
+                finalResult = null, message = UiText.of(R.string.request_sending), canRetryStatus = false
             )
         }
         requestJob = viewModelScope.launch {
@@ -201,12 +203,12 @@ class AccessViewModel(
                 }
                 is OperationResult.InvalidSession -> sessionExpired()
                 is OperationResult.RateLimited ->
-                    technicalFailure("Demasiadas solicitudes. Espera ${submission.retryAfterSeconds} segundos.", retry = false)
+                    technicalFailure(UiText.of(R.string.request_too_many_seconds, submission.retryAfterSeconds), retry = false)
                 is OperationResult.ControlledRejection ->
-                    technicalFailure("El sistema no aceptó la solicitud: ${submission.message}", retry = false)
+                    technicalFailure(UiText.of(R.string.request_not_accepted, submission.message), retry = false)
                 is OperationResult.TechnicalFailure ->
                     // With the same UUID, retrying never duplicates the access (idempotency).
-                    technicalFailure("El controlador no está disponible. Intenta otro método de acceso.", retry = true)
+                    technicalFailure(UiText.of(R.string.request_controller_unavailable), retry = true)
             }
         }
     }
@@ -217,7 +219,7 @@ class AccessViewModel(
         val session = current.session ?: return
         val request = current.request ?: return
         if (!current.canRetryStatus || current.isProcessing) return
-        _uiState.update { it.copy(isProcessing = true, canRetryStatus = false, message = "Consultando…") }
+        _uiState.update { it.copy(isProcessing = true, canRetryStatus = false, message = UiText.of(R.string.request_checking)) }
         requestJob = viewModelScope.launch { followRequest(session, request) }
     }
 
@@ -237,9 +239,9 @@ class AccessViewModel(
                         _uiState.update {
                             it.copy(
                                 message = if (r.data.status == RequestStatus.BUSY) {
-                                    "El controlador está ocupado. Tu solicitud sigue en cola."
+                                    UiText.of(R.string.request_controller_busy)
                                 } else {
-                                    "Procesando…"
+                                    UiText.of(R.string.request_processing)
                                 }
                             )
                         }
@@ -251,15 +253,15 @@ class AccessViewModel(
                     }
                     is OperationResult.RateLimited -> {
                         waitMs = r.retryAfterSeconds.coerceIn(1L, 60L) * 1_000L
-                        _uiState.update { it.copy(message = "Esperando para volver a consultar el estado.") }
+                        _uiState.update { it.copy(message = UiText.of(R.string.request_status_waiting_retry)) }
                     }
                     is OperationResult.ControlledRejection -> {
-                        technicalFailure("Esta sesión no puede consultar la solicitud.", retry = false)
+                        technicalFailure(UiText.of(R.string.request_status_forbidden), retry = false)
                         done = true
                         return@withTimeoutOrNull
                     }
                     is OperationResult.TechnicalFailure -> if (!r.retryable) {
-                        technicalFailure("El controlador no está disponible. Intenta otro método de acceso.", retry = true)
+                        technicalFailure(UiText.of(R.string.request_controller_unavailable), retry = true)
                         done = true
                         return@withTimeoutOrNull
                     }
@@ -268,7 +270,7 @@ class AccessViewModel(
             }
         }
         if (!done) {
-            technicalFailure("Aún no se pudo confirmar el resultado. Consulta el estado de la misma solicitud.", retry = true)
+            technicalFailure(UiText.of(R.string.request_result_unconfirmed), retry = true)
         }
     }
 
@@ -284,7 +286,7 @@ class AccessViewModel(
                     null
                 },
                 message = if (request.status == RequestStatus.EXPIRED) {
-                    "La solicitud expiró sin respuesta. Puedes intentarlo de nuevo."
+                    UiText.of(R.string.request_expired_retry)
                 } else {
                     null
                 },
@@ -293,7 +295,7 @@ class AccessViewModel(
         }
     }
 
-    private fun technicalFailure(message: String, retry: Boolean) {
+    private fun technicalFailure(message: UiText, retry: Boolean) {
         _uiState.update {
             it.copy(
                 isProcessing = false,
@@ -309,7 +311,7 @@ class AccessViewModel(
         _uiState.update {
             AccessUiState(
                 selectedDoor = it.selectedDoor,
-                message = "La sesión venció. Vuelve a iniciar sesión."
+                message = UiText.of(R.string.session_expired)
             )
         }
     }
@@ -343,9 +345,15 @@ class AccessViewModel(
 
 /** Converts a non-success result to another type to reuse the same error handling. */
 private fun OperationResult<*>.withoutData(): OperationResult<Nothing> = when (this) {
-    is OperationResult.Success -> error("sinDatos() solo aplica a resultados sin éxito")
+    is OperationResult.Success -> error("withoutData() only applies to non-success results")
     is OperationResult.InvalidSession -> this
     is OperationResult.ControlledRejection -> this
     is OperationResult.RateLimited -> this
     is OperationResult.TechnicalFailure -> this
+}
+
+/** Message shown when the PIR sensor of [this] door cannot be read. */
+private fun AccessDoor.sensorUnavailableRes(): Int = when (this) {
+    AccessDoor.EXTERIOR -> R.string.presence_sensor_unavailable_exterior
+    AccessDoor.INTERIOR -> R.string.presence_sensor_unavailable_interior
 }
