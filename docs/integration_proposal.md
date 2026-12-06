@@ -170,11 +170,10 @@ The app recovered from [Gowrgie/ControlAccesoLocal](https://github.com/Gowrgie/C
 
 ## Appendix B — Mock server
 
-[`mock_server/mock_server.py`](../mock_server/mock_server.py) lets the app be developed without the other teams. The "one node per door" mode is **historical** (from the recovered app); the demo uses only the central server. The mock will be updated to follow Team 3's routes.
+[`mock_server/mock_server.py`](../mock_server/mock_server.py) mimics Team 3's mobile routes (`/auth/login`, `/auth/logout`, `/presence`, `/access/mobile`, `/access/mobile/{requestId}`) so the app can be developed without the other teams:
 
-| Mode | Command |
-| :--- | :--- |
-| Central server (`door` in the request) | `python mock_server/mock_server.py --mode central --port 8000` |
-| One node per door | `--mode node --door exterior --port 8001` and `--mode node --door interior --port 8002` |
+```bash
+python mock_server/mock_server.py --port 8000
+```
 
-It simulates presence, the interlock (`/_sim/door`), physical outcomes and `429`/`503` failures from `/_sim/`. Permissions are decided by the mock, never by the app. It is removed at final integration ([procedure](../mock_server/README.md#removal-at-final-integration)).
+After `authorized` it also plays the door node: it acks the physical outcome (`door opened`, `interlock blocked`, `opening failed`, `no presence`). From `/_sim/` it simulates presence, the interlock, an offline node, forced results and `503` failures. Permissions are decided by the mock, never by the app. It is removed at final integration ([procedure](../mock_server/README.md#removal-at-final-integration)).
