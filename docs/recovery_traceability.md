@@ -1,28 +1,27 @@
-# Trazabilidad de Recuperación del Proyecto Previo (`C1`)
+# Recovery Traceability of Prior Project (`C1`)
 
-Este documento respalda formalmente el criterio **C1 (*"Se recuperó y adaptó la aplicación móvil desarrollada previamente"*)** citando la procedencia exacta, hashes y enlaces de los commits recuperados desde el repositorio previo del curso [`Gowrgie/ControlAccesoLocal`](https://github.com/Gowrgie/ControlAccesoLocal).
-
----
-
-
-> **Crédito explícito de autoría:** El código base recuperado en `app_movil/` y su documentación inicial son autoría de `@Gowrgie`, `@diegoArmandoR-m` y `@Sergio-Becerril` en `Gowrgie/ControlAccesoLocal`. La contribución de la Triada Equipo 4 (`@josuedelgadonieto`, `@OMagkral-Luis` y `@ArantzaJQ`) es la adaptación a dos puertas (Puerta Exterior e Interior), la refactorización a arquitectura POO (`domain/`, `data/`, `viewmodel/`, `ui/`), las pruebas unitarias JUnit y el modelado UML final en Enterprise Architect.
-
-## 1. Procedencia de la Base Recuperada
-
-* **Repositorio origen:** [`https://github.com/Gowrgie/ControlAccesoLocal`](https://github.com/Gowrgie/ControlAccesoLocal) (rama `main`, estado del 18 de noviembre de 2026).
-* **Commit de importación en este repositorio:** [`1bf1d52`](https://github.com/josuedelgadonieto/ControlAccesoMovil-Equipo4/commit/1bf1d52) (`chore(c1): recuperar app_movil Android nativa y wireframes desde Gowrgie/ControlAccesoLocal`).
-* **Elementos recuperados íntegros como línea base:**
-  * `app_movil/` — Aplicación Android nativa en Kotlin + Jetpack Compose + Retrofit + OkHttp + BiometricPrompt (`com.controlacceso.appmovil`).
-  * `wireframe/app/` — Los 3 wireframes móviles oficiales (`01_identification_screens.png`, `02_PIR-enabled_request_screens.png`, `03_result_screens.png`).
-  * `documentacion/android_class_design.md`, `documentacion/mobile_api_contract.md`, `documentacion/mobile_security.md`, `documentacion/uml_classes.md`, `documentacion/uml_sequence_app.md`, `documentacion/uml_use_cases.md` y `diagramas/android_proposed_class_diagram.md`.
+This document formally supports criterion **C1 (*"The previously developed mobile application was recovered and adapted"*)** by citing the exact origin, hashes, and links of the commits recovered from the previous course repository [`Gowrgie/ControlAccesoLocal`](https://github.com/Gowrgie/ControlAccesoLocal).
 
 ---
 
-## 2. Historial de Commits Originales Recuperados (`Gowrgie/ControlAccesoLocal`)
+> **Explicit authorship credit:** The base code recovered in `app_movil/` and its initial documentation were authored by `@Gowrgie`, `@diegoArmandoR-m`, and `@Sergio-Becerril` in `Gowrgie/ControlAccesoLocal`. The contribution of Triad Team 4 (`@josuedelgadonieto`, `@OMagkral-Luis`, and `@ArantzaJQ`) is the adaptation to two doors (Exterior Door and Interior Door), the refactoring to an Object-Oriented (OOP) architecture (`domain/`, `data/`, `ui/`, `navigation/`), the JUnit unit tests, and the final UML modeling in Enterprise Architect.
 
-Dado que `app_movil/` se incorporó en un commit de importación limpia sin reescribir el historial de `main`, a continuación se preservan los **17 commits originales** de los autores del desarrollo previo con sus enlaces directos a GitHub:
+## 1. Origin of the Recovered Baseline
 
-| Fecha | Commit | Autor | Descripción original | Rutas impactadas |
+* **Source repository:** [`https://github.com/Gowrgie/ControlAccesoLocal`](https://github.com/Gowrgie/ControlAccesoLocal) (`main` branch, state as of November 18, 2026).
+* **Import commit in this repository:** [`1bf1d52`](https://github.com/josuedelgadonieto/ControlAccesoMovil-Equipo4/commit/1bf1d52) (`chore(c1): recuperar app_movil Android nativa y wireframes desde Gowrgie/ControlAccesoLocal`).
+* **Items recovered intact as baseline:**
+  * `app_movil/` — Native Android application in Kotlin + Jetpack Compose + Retrofit + OkHttp + BiometricPrompt (`com.controlacceso.appmovil`).
+  * `wireframe/app/` — The 3 official mobile wireframes (`01_identification_screens.png`, `02_PIR-enabled_request_screens.png`, `03_result_screens.png`).
+  * `documentacion/android_class_design.md`, `documentacion/mobile_api_contract.md`, `documentacion/mobile_security.md`, `documentacion/uml_classes.md`, `documentacion/uml_sequence_app.md`, `documentacion/uml_use_cases.md`, and `diagramas/android_proposed_class_diagram.md` *(in this repository, `documentacion/` was renamed to `docs/` in issue #23)*.
+
+---
+
+## 2. Original Recovered Commit History (`Gowrgie/ControlAccesoLocal`)
+
+Since `app_movil/` was brought in through a clean import commit without rewriting `main` history, the **17 original commits** by the authors of the prior work are preserved below with direct links to GitHub (keeping the original commit messages and upstream `documentacion/...` paths verbatim):
+
+| Date | Commit | Author | Original Description | Affected Paths |
 | :---: | :---: | :--- | :--- | :--- |
 | 2026-11-16 | [`370a2ee`](https://github.com/Gowrgie/ControlAccesoLocal/commit/370a2ee1c24e0d19ee9e06ae332639db0a41877c) | `@diegoArmandoR-m` | feat: connect mobile access flow to Raspberry Pi (LAC-102) | `app_movil` |
 | 2026-11-16 | [`8642597`](https://github.com/Gowrgie/ControlAccesoLocal/commit/864259766858671c06eb9a6f25853b5e8de55042) | `@Gowrgie` | LAC-102: feat: add HTTP client | `app_movil` |
@@ -44,17 +43,17 @@ Dado que `app_movil/` se incorporó en un commit de importación limpia sin rees
 
 ---
 
-## 3. Referencia Histórica del Prototipo Inicial (`v0-app-flet`)
+## 3. Historical Reference of the Initial Prototype (`v0-app-flet`)
 
-Antes de sincronizar los commits del 15 al 18 de noviembre de `Gowrgie/ControlAccesoLocal`, existió un primer prototipo en Python/Flet que fue descartado al verificar la existencia de `app_movil/` nativa en Kotlin y para respetar estrictamente **C1**. Dicho punto histórico se conserva etiquetado de solo referencia en el tag:
+Before syncing the November 15–18 commits from `Gowrgie/ControlAccesoLocal`, an early Python/Flet prototype existed and was discarded upon verifying the native Kotlin `app_movil/` baseline and to strictly comply with **C1**. That historical point is preserved as a reference-only tag:
 
 * **Tag:** [`v0-app-flet`](https://github.com/josuedelgadonieto/ControlAccesoMovil-Equipo4/releases/tag/v0-app-flet) → commit [`0b4aadb`](https://github.com/josuedelgadonieto/ControlAccesoMovil-Equipo4/commit/0b4aadb).
 
 ---
 
-## 4. Reglas de Gobierno de Rama (`main` protegida)
+## 4. Branch Governance Rules (Protected `main`)
 
-A partir del estado actual, la rama `main` cuenta con **Branch Protection** activa (incluyendo administradores):
-* Todo cambio futuro debe ingresar mediante **Pull Request** desde una rama dedicada.
-* Se exige al menos **1 aprobación de revisión** de otro integrante de la triada (`@josuedelgadonieto`, `@OMagkral-Luis`, `@ArantzaJQ`).
-* Se exige que el check de CI **`Pruebas JUnit y Compilación Gradle APK`** termine en verde antes de hacer merge.
+The `main` branch enforces **Branch Protection** (including repository administrators):
+* Every change must enter via a **Pull Request** from a dedicated branch.
+* At least **1 review approval** from another triad member (`@josuedelgadonieto`, `@OMagkral-Luis`, `@ArantzaJQ`) is required.
+* The CI check **`Pruebas JUnit y Compilación Gradle APK`** must finish green before merging.

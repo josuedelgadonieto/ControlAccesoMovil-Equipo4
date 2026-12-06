@@ -1,51 +1,66 @@
-# Modelos UML — Equipo 4 (paquete `04 - Aplicación móvil y UML`)
+# UML Models — Team 4 (Package `04 - Mobile Application & UML`)
 
-Fuentes en PlantUML (`.puml`). Se importan en el proyecto común de Enterprise Architect y las capturas exportadas van en `uml/imagenes/`.
+PlantUML sources (`.puml`) under `uml/`. They are imported into the shared Enterprise Architect project (`Package 04`), and exported snapshots belong in `uml/imagenes/`.
 
-| Archivo | Criterio | Estado |
+| File | Criterion | Current Status |
 |---|---|---|
-| `01_casos_de_uso.puml` | C7 | Listo para revisión |
-| `02_diagrama_clases.puml` | C8 | Borrador 1 a 1 con el código de #1 y de los resultados físicos. Se actualiza al cerrar #4 y #8 |
-| `03_sequence_diagram.puml`, `04_activity_diagram.puml` | C9 | En inglés con el flujo del Equipo 3 (app → servidor central → nodo), #22 |
+| `01_casos_de_uso.puml` | C7 | Merged in `main` (PR #14); English `.puml` translation tracked in `#22` and EA Package `04` sync in `#3` |
+| `02_diagrama_clases.puml` | C8 | Updated in `#8` (PR #28); post-`#20` English class names & final `#4` screen sync tracked in `#22` and `#3` |
+| `03_sequence_diagram.puml` | C9 | English, with Team 3's flow (app → central server → door node) and physical node outcomes (#22) |
+| `04_activity_diagram.puml` | C9 | English, with Team 3's flow and physical node outcomes (#22) |
 
-Para verlos en VS Code: instala la extensión **PlantUML** (jebbs.plantuml) y usa `Alt+D` sobre el archivo.
+To preview them in VS Code: install the **PlantUML** extension (`jebbs.plantuml`) and press `Alt+D` on any `.puml` file.
 
-## Casos de uso (C7)
+---
 
-Se partió de [`documentacion/uml_use_cases.md`](../documentacion/uml_use_cases.md), el diagrama de la app en `Gowrgie/ControlAccesoLocal`, y se adaptó a la antecámara con dos puertas.
+## Use Cases (`C7`)
 
-| Caso de uso | Origen | Criterio |
+Derived from [`docs/uml_use_cases.md`](../docs/uml_use_cases.md) (originally from `Gowrgie/ControlAccesoLocal`) and adapted to the two-door airlock:
+
+| Use Case | Origin | Criterion |
 |---|---|---|
-| Iniciar sesión (con ID y clave / con biometría) | Conservado | C2 |
-| Vincular este teléfono | Conservado | C2 |
-| Usar conexión local segura | Conservado | C4 |
-| **Seleccionar puerta (exterior / interior)** | **Nuevo** | C2 |
-| **Consultar presencia PIR de la puerta** | Adaptado: antes había un solo PIR | C3 |
-| Solicitar acceso | Conservado | C2, C4 |
-| **Dar seguimiento a la solicitud** | **Nuevo**: hace explícito el sondeo de `GET /access-requests/{id}` | C4 |
-| Ver resultado del acceso | Conservado | C5 |
-| Ver falla técnica | Conservado | C5 |
-| **Ver solicitud expirada** | **Nuevo**: estado `expired` del contrato | C5 |
-| **Ver puerta bloqueada** | **Nuevo**: interbloqueo de la antecámara (Equipo 1), sin presencia o falla de apertura | C5 |
-| Regresar al estado de espera | Conservado | C5 |
+| Log in (with ID & password / with biometrics) | Preserved | C2 |
+| Link this phone | Preserved | C2 |
+| Use secure local connection | Preserved | C4 |
+| **Select door (exterior / interior)** | **New** | C2 |
+| **View presence (PIR per door)** | Adapted: single PIR extended per door | C3 |
+| Request access | Preserved | C2, C4 |
+| **Track access request status** | **New**: explicit polling of `GET /access-requests/{id}` | C4 |
+| View result | Preserved | C5 |
+| View technical failure | Preserved | C5 |
+| **View expired request** | **New**: `EXPIRED` contract state | C5 |
+| **View blocked door (interlock / no presence / opening failed)** | **New**: airlock interlock (Team 1), lost presence, or failed opening | C5 |
+| Return to idle state | Preserved | C5 |
+| Log out | Preserved | C5 |
 
-Actores:
-- **Usuario registrado.**
-- **Sistema de acceso**: según la topología que se acuerde en #2, es el servidor central (Equipo 3) o el nodo de la puerta (Equipo 2). Es quien decide si autoriza; la app solo muestra el resultado.
-- **Servicio biométrico de Android.**
+**Actors:**
+- **User** (registered user identifying on the mobile app).
+- **Access system**: central server (Team 3) and/or door node (Team 2), depending on the topology (`NetworkTopology`). It resolves permissions and hardware interlock; the app never decides access.
+- **Android biometric service** (`BiometricPrompt` + Android Keystore).
 
-## Clases (C8)
+---
 
-`02_diagrama_clases.puml` sigue los paquetes reales de `app_movil/app/src/main/java/com/controlacceso/appmovil/`:
+## Classes (`C8`)
 
-| Paquete | Clases | Papel |
+`02_diagrama_clases.puml` maps 1:1 to the real Kotlin packages under `app_movil/app/src/main/java/com/controlacceso/appmovil/` (renamed to English in `#20` following [`docs/glossary.md`](../docs/glossary.md)):
+
+| Package | Classes / Types | Responsibility |
 |---|---|---|
-| `domain` | `PuertaAcceso`, `SesionMovil`, `UsuarioIdentificado`, `EstadoPresencia`, `EstadoSolicitud`, `ResultadoAcceso`, `SolicitudAcceso`, `ResultadoOperacion`, `RepositorioAcceso` | Modelo del problema y contrato con la red (C6) |
-| `ui` | `AccesoViewModel`, `EstadoUiAcceso`, `PantallaAcceso` y las tres pantallas Compose | Flujo identificación → solicitud → resultado (C2, C3, C5) |
-| `data` | `ApiService`, `ApiClient`, `DeviceBiometrics`, DTO y `RepositorioAccesoRemoto` | Comunicación con el sistema (C4) |
-| `navigation` | `AppNavigation`, `Routes` | Navegación recuperada de la app original |
+| `domain` | `AccessDoor`, `MobileSession`, `IdentifiedUser`, `PresenceState`, `RequestStatus`, `AccessResult`, `AccessRequest`, `OperationResult`, `AccessRepository` | Pure OOP domain model & repository contract (C6) |
+| `ui` | `AccessViewModel`, `AccessUiState`, `AccessScreen`, `IdentificationScreen`, `RequestScreen`, `ResultScreen` | Identification → Request → Result flow (C2, C3, C5) |
+| `data` | `ApiService`, `ApiClient`, `DeviceBiometrics`, `NetworkTopology`, `RemoteAccessRepository`, DTOs (`AccessRequestModels`, `SessionModels`) | Network topologies (`CentralServer` / `NodePerDoor`), Retrofit/TLS, Keystore biometrics (C4) |
+| `navigation` | `AppNavigation`, `Routes` | Screen navigation graph (being wired to `AccessViewModel` in `#4`) |
 
-Decisiones que el diagrama deja a la vista:
-- `AccesoViewModel` solo conoce la **interfaz** `RepositorioAcceso`. Por eso las pruebas JUnit usan un repositorio falso y el cambio de contrato con los Equipos 2 y 3 solo toca `data/`.
-- `ResultadoAcceso` separa la **decisión del servidor** (autorizado, sin permiso, no reconocido, error) de los **resultados físicos del nodo** (interbloqueo, sin presencia, falla de apertura). La app nunca decide ninguno de los dos.
-- Las clases con estereotipo `<<pendiente>>` aún no existen en el código. Se quitan al cerrar el issue indicado, para que el diagrama siga siendo 1 a 1 con el código.
+Design decisions captured in the class diagram:
+- `AccessViewModel` depends strictly on the **`AccessRepository` interface**, allowing JUnit unit tests to inject a fake repository and isolating any Team 2 / Team 3 API adjustments inside `data/`.
+- `AccessResult` distinguishes **server authorization decisions** (`AUTHORIZED`, `NO_PERMISSION`, `NOT_RECOGNIZED`, `SYSTEM_ERROR`) from **door node physical outcomes** (`INTERLOCK_BLOCKED`, `NO_PRESENCE`, `OPENING_FAILED`). The client never decides either.
+
+---
+
+## Sequence & Activity (`C9`)
+
+`03_sequence_diagram.puml` and `04_activity_diagram.puml` model a complete two-door access operation end to end:
+1. User identification (ID + password, optional device linking, or Android biometrics).
+2. Door selection (`EXTERIOR` or `INTERIOR`) and periodic PIR presence polling (enabling **Request access** only when presence is `Active`).
+3. Idempotent request submission (UUID) and status polling (`PENDING` / `BUSY` → `COMPLETED` or `EXPIRED`).
+4. Separate rendering of granted/denied server results, **physical node outcomes** (`INTERLOCK_BLOCKED`, `NO_PRESENCE`, `OPENING_FAILED`), HTTP/network failures (`401`, `429`, `503`), and automatic/manual return to idle (`Log out`).
