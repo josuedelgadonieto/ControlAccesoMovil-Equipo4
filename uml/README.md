@@ -6,7 +6,7 @@ Fuentes en PlantUML (`.puml`). Se importan en el proyecto común de Enterprise A
 |---|---|---|
 | `01_casos_de_uso.puml` | C7 | Listo para revisión |
 | `02_diagrama_clases.puml` | C8 | Borrador 1 a 1 con el código de #1 y de los resultados físicos. Se actualiza al cerrar #4 y #8 |
-| Secuencia y actividad | C9 | Issue #6 |
+| `03_sequence_diagram.puml`, `04_activity_diagram.puml` | C9 | En inglés con el flujo del Equipo 3 (app → servidor central → nodo), #22 |
 
 Para verlos en VS Code: instala la extensión **PlantUML** (jebbs.plantuml) y usa `Alt+D` sobre el archivo.
 

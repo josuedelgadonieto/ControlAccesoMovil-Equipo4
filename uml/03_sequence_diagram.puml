@@ -1,0 +1,175 @@
+@startuml 03_sequence_diagram
+' Sequence diagram — Team 4, package "04 - Mobile app and UML" (C9)
+' Based on documentacion/uml_sequence_app.md (ControlAccesoLocal), adapted to the
+' two-door airlock and to Team 3's flow (documentacion/contrato_integracion_propuesto.md,
+' section 2): the app talks only to the central server, the server notifies the door
+' node, and the app polls the request status by requestId.
+' Participants are the real Kotlin objects: Compose screens only observe AccessUiState
+' and call the ViewModel; AccessViewModel depends on the AccessRepository interface,
+' whose implementation RemoteAccessRepository (#8) maps every HTTP result to OperationResult.
+' The app never decides permissions: the system always makes the decision.
+' Routes are the ones ApiService uses today; they change when #8 adopts Team 3's routes.
+
+autonumber
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 12
+
+actor "User" as User
+participant "IdentificationScreen" as Ident <<Composable>>
+participant "RequestScreen" as Req <<Composable>>
+participant "ResultScreen" as Res <<Composable>>
+participant "AccessViewModel" as VM <<ViewModel>>
+participant "RemoteAccessRepository" as Repo <<AccessRepository>>
+participant "ApiService" as Api <<Retrofit>>
+participant "Central server\n(Team 3)" as Server <<HTTPS>>
+participant "Door node\n(Teams 2 and 1)" as Node
+
+== Identification (C2) ==
+
+alt ID and password
+  User -> Ident : types identifier and password
+  Ident -> VM : logIn(identifier, password)
+  VM -> Repo : logIn(identifier, password)
+  Repo -> Api : login(LoginRequest)
+  Api -> Server : POST /sessions
+else Biometrics on a linked phone
+  User -> Ident : "Log in with biometrics"
+  Ident -> VM : logInBiometrically(credentialId, signChallenge)
+  VM -> Repo : requestBiometricChallenge(credentialId)
+  Repo -> Api : createBiometricChallenge(...)
+  Api -> Server : POST /sessions/biometric/challenge
+  Server --> Api : 200 { challenge }
+  Repo --> VM : Success(challenge)
+  VM -> Ident : signChallenge(challenge)
+  note right of Ident : BiometricPrompt signs the challenge with the\nP-256 key in the Android Keystore.\nBiometric data never leaves the phone.
+  Ident --> VM : signature
+  VM -> Repo : logInBiometrically(challenge, signature)
+  Repo -> Api : loginBiometrically(...)
+  Api -> Server : POST /sessions/biometric
+end
+
+alt Session verified
+  Server --> Api : 200 { token, expiresAt }
+  Repo --> VM : Success(MobileSession)
+  VM -> VM : screen = REQUEST
+  VM --> Req : AccessUiState
+else Credentials rejected (401)
+  Server --> Api : 401
+  Repo --> VM : InvalidSession / ControlledRejection
+  VM --> Ident : message "Incorrect identifier or password."
+else No connection or service unavailable (IOException / 503)
+  Repo --> VM : TechnicalFailure
+  VM --> Ident : message "Could not connect to the system."
+end
+
+== Door selection and PIR presence (C3) ==
+
+User -> Req : chooses Exterior door or Interior door
+Req -> VM : selectDoor(door)
+VM -> VM : presence = null (restarts polling)
+
+loop every 1 s while screen = REQUEST
+  VM -> Repo : getPresence(session, door)
+  Repo -> Api : getPresence(Bearer, door)
+  Api -> Server : GET /presence?door={door}
+  note right of Server : The door node reports its PIR\nto the central server.
+  alt PIR detects presence
+    Server --> Api : 200 { present: true }
+    Repo --> VM : Success(PresenceState.Active)
+    VM --> Req : canRequestAccess = true
+  else PIR without presence
+    Server --> Api : 200 { present: false }
+    Repo --> VM : Success(PresenceState.Inactive)
+    VM --> Req : "Request access" button disabled
+  else Too many queries (429)
+    Server --> Api : 429 Retry-After
+    Repo --> VM : RateLimited(retryAfterSeconds)
+    VM -> VM : waits Retry-After before polling again
+  else Sensor unavailable (503 / IOException)
+    Repo --> VM : TechnicalFailure
+    VM --> Req : PresenceState.Unknown
+  else Session expired (401)
+    Repo --> VM : InvalidSession
+    VM --> Ident : screen = IDENTIFICATION
+  end
+end
+
+== Access request (C4) ==
+
+User -> Req : "Request access"
+Req -> VM : requestAccess()
+VM -> VM : stops PIR polling;\nrequestId = new UUID;\nscreen = RESULT
+VM --> Res : isProcessing = true
+VM -> Repo : sendRequest(session, requestId, door)
+Repo -> Api : createAccessRequest(Bearer, { request_id, door })
+Api -> Server : POST /access-requests
+Server --> Api : 202 Accepted { state: pending }
+Repo --> VM : Success(AccessRequest)
+
+Server -> Server : decides permission\n(user and door)
+opt authorized
+  Server -> Node : notifies the door node
+  Node -> Node : checks interlock and presence;\nopens or blocks the door
+  Node --> Server : physical outcome\n(door opened / interlock blocked /\nno presence / opening failed)
+end
+
+loop every 1 s until complete / expired or 20 s
+  VM -> Repo : getRequestStatus(session, requestId, door)
+  Repo -> Api : getAccessRequestStatus(Bearer, requestId)
+  Api -> Server : GET /access-requests/{request_id}
+  Server --> Api : 200 { state, result }
+  Repo --> VM : Success(AccessRequest)
+  opt state = busy
+    VM --> Res : "The controller is busy. Your request is still in the queue."
+  end
+end
+
+== Result (C5) ==
+
+alt Authorized (complete / authorized, door opened)
+  VM --> Res : finalResult = AUTHORIZED
+  Res --> User : "Access authorized. You may enter."
+else No permission (complete / no permission)
+  VM --> Res : finalResult = NO_PERMISSION
+  Res --> User : "You do not have permission for this door."
+else Not recognized (complete / not recognized)
+  VM --> Res : finalResult = NOT_RECOGNIZED
+  Res --> User : "The system could not identify you."
+else Interlock blocked (complete / interlock blocked)
+  VM --> Res : finalResult = INTERLOCK_BLOCKED
+  Res --> User : "The other airlock door is open.\nWait until it closes and try again."
+else No presence (complete / no presence)
+  VM --> Res : finalResult = NO_PRESENCE
+  Res --> User : "The sensor no longer detects anyone\nin front of the door."
+else Opening failed (complete / opening failed)
+  VM --> Res : finalResult = OPENING_FAILED
+  Res --> User : "You had permission, but the door\ncould not open."
+  note right of Res : Physical results: the user had permission,\nbut the door did not open. They are never\nshown as missing permission or as a\ntechnical failure (AccessResult.isPhysicalResult).
+else Technical error (system error, 503, IOException, 20 s without response)
+  VM --> Res : finalResult = SYSTEM_ERROR,\ncanRetryStatus = true
+  Res --> User : "The system could not process the request.\nTry again or use another access method."
+  note right of Res : A technical failure is never\nshown as access denied.
+  opt User taps "Check status"
+    Res -> VM : retryRequestStatus()
+    VM -> Repo : getRequestStatus(session, same requestId, door)
+    note right of VM : Same UUID: checking again never\nduplicates the access (idempotency).
+  end
+else Expired (expired)
+  VM --> Res : request.status = EXPIRED
+  Res --> User : "The request expired without a response.\nYou can try again."
+else Session expired (401)
+  VM --> Ident : screen = IDENTIFICATION
+end
+
+== Return to idle state (C5) ==
+
+Res -> VM : returnToIdle()\n(automatic after a few seconds or "Back to start")
+VM -> VM : cancels polling;\nuiState = AccessUiState()
+VM --> Ident : screen = IDENTIFICATION
+VM -> Repo : logOut(session)
+Repo -> Api : logout(Bearer)
+Api -> Server : DELETE /sessions
+Server --> Api : 204 No Content
+
+@enduml
