@@ -22,7 +22,7 @@ What we know of the other teams (checked 2026-12-05):
 | :--- | :--- | :--- |
 | 1 — Mock-up and interlock | [ZubScale/equipo1-Maqueta-e-interbloqueo](https://github.com/ZubScale/equipo1-Maqueta-e-interbloqueo) | Interlock, one PIR inside the airlock, interior door requires presence, alarm, sounds. No network API (not needed if it runs inside the node). |
 | 2 — Door nodes | [GustavoNCC/Proyecto-Final-CASE](https://github.com/GustavoNCC/Proyecto-Final-CASE) | Repo still empty. Agreed "API contract v1" with Team 3 (we have not seen the document). |
-| 3 — Central server | [Gowrgie/CentralServerInformationManagement](https://github.com/Gowrgie/CentralServerInformationManagement) Node API v1 (`/api/v1/access-requests`, `/api/v1/events/sync`, node tokens, TLS 8443). Mobile routes `/auth/login`, `/auth/logout`, `GET /presence`, `POST /access/mobile`, `GET /access/mobile/{requestId}`. Node command channel and presence reporting (CSIM-19). |
+| 3 — Central server | [Gowrgie/CentralServerInformationManagement](https://github.com/Gowrgie/CentralServerInformationManagement) | Node API v1 (`/api/v1/access-requests`, `/api/v1/events/sync`, node tokens, TLS 8443). Mobile routes `/auth/login`, `/auth/logout`, `GET /presence`, `POST /access/mobile`, `GET /access/mobile/{requestId}`. Node command channel and presence reporting (CSIM-19). |
 
 ---
 
