@@ -26,7 +26,7 @@ rectangle "Mobile access control app" {
   usecase "Check PIR presence\nat the door" as UC_PIR <<new>>
   usecase "Request access" as UC_Request
   usecase "Follow the request" as UC_Follow <<new>>
-  usecase "Use secure local\nconnection" as UC_Connection
+  usecase "Use secure\nconnection" as UC_Connection
 
   usecase "View access result" as UC_Result
   usecase "View technical failure" as UC_Failure

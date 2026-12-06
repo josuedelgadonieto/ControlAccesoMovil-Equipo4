@@ -18,9 +18,9 @@ Subsystem owned by **Triad Team 4 (Mobile application and UML modeling)** for th
 | **C4** | Application communicates properly with the system and receives grant or denial | **5** | 🔄 `RemoteAccessRepository` speaks Team 3's API (`/auth/login`, `/presence`, `/access/mobile`, `GET /access/mobile/{requestId}`, `/auth/logout`) (`#39`); mock follows the same API (`#40`); TLS certificate in `#41`; end-to-end demo without `mock_server/` in `#9` |
 | **C5** | Application displays results and error conditions properly and returns to idle state | **5** | 🔄 `AccessResult` with server decisions and physical node outcomes (`DOOR_OPENED`, `INTERLOCK_BLOCKED`, `NO_PRESENCE`, `OPENING_FAILED`); `authorized` waits for the node, 30 s timeout with "check status" (`#39`); JUnit suite (`#5`) and idle reset bound to `ResultScreen` (`#4`) |
 | **C6** | Implementation maintains an object-oriented organization | **5** | ✅ Pure `domain/` OOP layer (`#7`), `AccessViewModel` (`#1`), `RemoteAccessRepository` (`#8`, `#39`), and English naming refactor (`#19`, `#20`) merged |
-| **C7** | UML Use Case diagram matches the final application | **5** | 🔄 `uml/01_use_cases.puml` in English (`#22`) and updated to Team 3's flow (`#39`); Enterprise Architect Package `04` sync in `#3` |
-| **C8** | UML Class diagram matches the actually implemented classes | **5** | 🔄 `uml/02_class_diagram.puml` matches the Kotlin classes 1:1 (`#22`, `#39`); EA Package `04` sync in `#3` |
-| **C9** | UML Sequence and Activity diagrams of a full access operation | **5** | 🔄 `uml/03_sequence_diagram.puml` and `uml/04_activity_diagram.puml` follow Team 3's routes and the node's physical outcomes (`#16`, `#29`, `#39`); EA Package `04` sync in `#3` |
+| **C7** | UML Use Case diagram matches the final application | **5** | 🔄 `uml/01_use_cases.puml` (`#22`, `#39`) and Enterprise Architect package `04` (`uml/ea/`, `#3`); merge into the shared EA project pending |
+| **C8** | UML Class diagram matches the actually implemented classes | **5** | 🔄 `uml/02_class_diagram.puml` and EA package `04` match the Kotlin classes 1:1 (`#22`, `#39`, `#3`); merge into the shared EA project pending |
+| **C9** | UML Sequence and Activity diagrams of a full access operation | **5** | 🔄 Sequence and activity in PlantUML and EA package `04` follow Team 3's routes and the node's physical outcomes (`#16`, `#29`, `#39`, `#3`); merge into the shared EA project pending |
 | | **Total Triad Team 4 Checklist** | **45** | *(+ 15% General Integration + 20% Unified 8-page report + 20% Presentation & oral defense)* |
 
 ---
@@ -56,7 +56,8 @@ ControlAccesoMovil-Equipo4/
 │   ├── uml_classes.md                      # Prior class UML baseline
 │   ├── uml_sequence_app.md                 # Prior sequence UML baseline
 │   └── uml_use_cases.md                    # Prior use case UML baseline
-├── uml/                                    # PlantUML sources & guide for EA Package 04 (#3, #6, #22)
+├── uml/                                    # PlantUML sources & guide (#6, #22)
+│   └── ea/                                 # Enterprise Architect project, package 04 export (XMI) and build scripts (#3)
 │   ├── README.md                           # UML guide (C7, C8, C9)
 │   ├── 01_casos_de_uso.puml                # Two-door use case diagram (C7)
 │   ├── 02_diagrama_clases.puml             # 1:1 class diagram (C8)

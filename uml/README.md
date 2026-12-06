@@ -1,13 +1,13 @@
 # UML Models — Team 4 (Package `04 - Mobile Application & UML`)
 
-PlantUML sources (`.puml`) under `uml/`. They are imported into the shared Enterprise Architect project (`Package 04`), and exported snapshots belong in `uml/imagenes/`.
+PlantUML sources (`.puml`) under `uml/`. The same four diagrams live in the Enterprise Architect project, package `04 - Aplicación móvil y UML`, built by script from this model: see [`ea/README.md`](./ea/README.md) (#3).
 
 | File | Criterion | Current Status |
 |---|---|---|
-| `01_use_cases.puml` | C7 | English, matches the current flow (#22). EA Package `04` sync in `#3` |
-| `02_class_diagram.puml` | C8 | English, 1:1 with the code after `#20`, `#21` (`UiText`) and `#4` (screens wired to the ViewModel). EA sync in `#3` |
-| `03_sequence_diagram.puml` | C9 | English, with Team 3's flow (app → central server → door node) and physical node outcomes (#22) |
-| `04_activity_diagram.puml` | C9 | English, with Team 3's flow and physical node outcomes (#22) |
+| `01_use_cases.puml` | C7 | English, matches the current flow (#22, #39). In EA: `C7 - Use cases` (#3) |
+| `02_class_diagram.puml` | C8 | English, 1:1 with the code after `#20`, `#21` (`UiText`) and `#4` (screens wired to the ViewModel), `#39`. In EA: `C8 - Classes`, one package per Kotlin package (#3) |
+| `03_sequence_diagram.puml` | C9 | English, with Team 3's flow (app → central server → door node) and physical node outcomes (#22, #39). In EA: `C9 - Sequence` (#3) |
+| `04_activity_diagram.puml` | C9 | English, with Team 3's flow and physical node outcomes (#22, #39). In EA: `C9 - Activity` (#3) |
 
 To preview them in VS Code: install the **PlantUML** extension (`jebbs.plantuml`) and press `Alt+D` on any `.puml` file.
 
@@ -22,7 +22,7 @@ Derived from [`docs/uml_use_cases.md`](../docs/uml_use_cases.md) (originally fro
 | Log in with the identifier | Adapted: Team 3 only receives the identifier (`#39`) | C2 |
 | **Verify identity on the phone (fingerprint or screen lock)** | **New**: replaces the password and the server-signed challenge (`#39`) | C2 |
 | Link this phone | Adapted: the phone remembers the last identifier | C2 |
-| Use secure local connection | Preserved | C4 |
+| Use secure connection | Adapted: HTTPS to Team 3's server | C4 |
 | **Select door (exterior / interior)** | **New** | C2 |
 | **Check PIR presence at the door** | Adapted: single PIR extended per door | C3 |
 | Request access | Preserved | C2, C4 |
