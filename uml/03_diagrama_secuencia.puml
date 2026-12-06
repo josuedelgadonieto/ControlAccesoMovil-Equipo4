@@ -124,6 +124,10 @@ else Sin permiso (complete / sin_permiso)
 else No reconocido (complete / no_reconocido)
   VM --> Res : resultadoFinal = NO_RECONOCIDO
   Res --> Usuario : "Usuario no reconocido"
+else Resultado físico del nodo (complete / bloqueado_interbloqueo, sin_presencia, falla_apertura)
+  VM --> Res : resultadoFinal = BLOQUEADO_INTERBLOQUEO,\nSIN_PRESENCIA o FALLA_APERTURA
+  Res --> Usuario : ResultadoAcceso.mensaje\n(p. ej. "La otra puerta de la antecámara está abierta")
+  note right of Res : El usuario tenía permiso, pero la puerta\nno se abrió. Nunca se muestra como\nfalta de permiso ni como falla técnica.
 else Error técnico (error_sistema, 503, IOException, 20 s sin respuesta)
   VM --> Res : resultadoFinal = ERROR_SISTEMA,\npuedeReconsultar = true
   Res --> Usuario : "Falla técnica, intenta otro método"
