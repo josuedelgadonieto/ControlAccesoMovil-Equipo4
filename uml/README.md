@@ -6,8 +6,8 @@ PlantUML sources (`.puml`) under `uml/`. They are imported into the shared Enter
 |---|---|---|
 | `01_casos_de_uso.puml` | C7 | Merged in `main` (PR #14); English `.puml` translation tracked in `#22` and EA Package `04` sync in `#3` |
 | `02_diagrama_clases.puml` | C8 | Updated in `#8` (PR #28); post-`#20` English class names & final `#4` screen sync tracked in `#22` and `#3` |
-| `03_diagrama_secuencia.puml` | C9 | Merged in `main` with two doors & physical node outcomes (PR #16, PR #29); English `.puml` translation in `#22` |
-| `04_diagrama_actividad.puml` | C9 | Merged in `main` with two doors & physical node outcomes (PR #16, PR #29); English `.puml` translation in `#22` |
+| `03_sequence_diagram.puml` | C9 | English, with Team 3's flow (app → central server → door node) and physical node outcomes (#22) |
+| `04_activity_diagram.puml` | C9 | English, with Team 3's flow and physical node outcomes (#22) |
 
 To preview them in VS Code: install the **PlantUML** extension (`jebbs.plantuml`) and press `Alt+D` on any `.puml` file.
 
@@ -59,7 +59,7 @@ Design decisions captured in the class diagram:
 
 ## Sequence & Activity (`C9`)
 
-`03_diagrama_secuencia.puml` and `04_diagrama_actividad.puml` model a complete two-door access operation end to end:
+`03_sequence_diagram.puml` and `04_activity_diagram.puml` model a complete two-door access operation end to end:
 1. User identification (ID + password, optional device linking, or Android biometrics).
 2. Door selection (`EXTERIOR` or `INTERIOR`) and periodic PIR presence polling (enabling **Request access** only when presence is `Active`).
 3. Idempotent request submission (UUID) and status polling (`PENDING` / `BUSY` → `COMPLETED` or `EXPIRED`).
