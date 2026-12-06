@@ -102,7 +102,7 @@ alt authorized
   VM --> Res : "Access authorized. Waiting for the door to open…"
   Server -> Node : open order (command channel)
   Node -> Node : checks interlock and presence;\nopens or blocks the door
-  Node --> Server : ack: door opened / interlock blocked /\nno presence / opening failed
+  Node --> Server : ack: door opened / interlock blocked /\nalarm active / no presence / opening failed
   loop every 1 s until a physical result or 30 s
     VM -> Repo : getRequestStatus(requestId, door)
     Repo -> Api : getAccessStatus(requestId)
@@ -133,6 +133,9 @@ else Not recognized (not recognized)
 else Interlock blocked (interlock blocked)
   VM --> Res : finalResult = INTERLOCK_BLOCKED
   Res --> User : "The other airlock door is open.\nWait until it closes and try again."
+else Alarm active (alarm active)
+  VM --> Res : finalResult = ALARM_ACTIVE
+  Res --> User : "The airlock is in alarm, so the door\nstays locked."
 else No presence (no presence)
   VM --> Res : finalResult = NO_PRESENCE
   Res --> User : "The sensor no longer detects anyone\nin front of the door."

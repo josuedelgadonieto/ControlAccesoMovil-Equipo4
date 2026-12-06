@@ -84,6 +84,8 @@ if (Answer?) then (authorized)
     :Show "Door opened";
   elseif () then (interlock blocked)
     :Show "The other airlock door is open";
+  elseif () then (alarm active)
+    :Show "The airlock is in alarm";
   elseif () then (no presence)
     :Show "The sensor no longer detects anyone in front of the door";
   elseif () then (opening failed)

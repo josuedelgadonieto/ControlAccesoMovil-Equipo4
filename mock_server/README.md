@@ -57,7 +57,7 @@ curl -X POST localhost:8000/_sim/door -H "Content-Type: application/json" -d '{"
 curl -X POST localhost:8000/_sim/node -H "Content-Type: application/json" -d '{"online": false}'
 
 # Force the next result: no permission | not recognized | system error
-# or a physical outcome: door opened | interlock blocked | opening failed | no presence
+# or a physical outcome: door opened | interlock blocked | alarm active | opening failed | no presence
 curl -X POST localhost:8000/_sim/result -H "Content-Type: application/json" -d '{"result": "opening failed"}'
 
 # Force 503 errors: endpoint = login | presence | access | status

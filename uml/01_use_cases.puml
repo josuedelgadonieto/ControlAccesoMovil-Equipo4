@@ -73,7 +73,7 @@ note right of UC_Request
   "authorized" is not final: the server orders the door
   node to open and the node reports the physical result:
   door opened, interlock blocked (the other door is still
-  open), no presence or opening failed.
+  open), alarm active, no presence or opening failed.
 end note
 
 note bottom of UC_Bio

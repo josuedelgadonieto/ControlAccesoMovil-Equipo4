@@ -38,7 +38,7 @@ query|action|App|2|23|Query GET /access/mobile/{requestId} with the same UUID
 still|decision|App|2|24|Still "authorized" and less than 30 s?
 result|decision|App|2|25|Result?
 opened|action|App|0|26|Show "Door opened"
-interlock|action|App|1|26|Show "The other door is open or the airlock is in alarm"
+interlock|action|App|1|26|Show "The other airlock door is open" or "The airlock is in alarm"
 nopres|action|App|2|26|Show "Nobody in front of the door"
 failed|action|App|3|26|Show "You had permission, but the door could not open"
 unconf|action|App|4|26|Show "The door has not confirmed the opening"
@@ -93,7 +93,7 @@ query|still|
 still|query|yes
 still|result|no
 result|opened|door opened
-result|interlock|interlock blocked
+result|interlock|interlock blocked / alarm active
 result|nopres|no presence
 result|failed|opening failed
 result|unconf|30 s without the node / 404 / 503

@@ -140,6 +140,7 @@ class RemoteAccessRepositoryTest {
         val expected = mapOf(
             "door opened" to AccessResult.DOOR_OPENED,
             "interlock blocked" to AccessResult.INTERLOCK_BLOCKED,
+            "alarm active" to AccessResult.ALARM_ACTIVE,
             "opening failed" to AccessResult.OPENING_FAILED,
             "no presence" to AccessResult.NO_PRESENCE
         )

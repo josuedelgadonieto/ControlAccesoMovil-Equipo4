@@ -11,8 +11,8 @@ as agreed in ``docs/integration_proposal.md``:
 
 The server decides (``authorized``, ``no permission``, ``not recognized``, ``system error``).
 After ``authorized`` the mock plays the door node (Team 2): after ``--duration`` seconds it
-"acks" the physical outcome (``door opened``, ``interlock blocked``, ``opening failed``,
-``no presence``) and the status route returns it. Errors use FastAPI's shape: ``{"detail": ...}``.
+"acks" the physical outcome (``door opened``, ``interlock blocked``, ``alarm active``,
+``opening failed``, ``no presence``) and the status route returns it. Errors use FastAPI's shape: ``{"detail": ...}``.
 
 All permission logic lives here, on the server side. The mobile app never decides
 permissions. This file is temporary: it is removed at final integration (see
@@ -37,7 +37,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 DOORS = ("EXTERIOR", "INTERIOR")
 AUTHORIZED = "authorized"
 DECISIONS = (AUTHORIZED, "no permission", "not recognized", "system error")
-PHYSICAL_RESULTS = ("door opened", "interlock blocked", "opening failed", "no presence")
+PHYSICAL_RESULTS = ("door opened", "interlock blocked", "alarm active", "opening failed", "no presence")
 SESSION_DURATION = timedelta(hours=8)
 FAILURE_ENDPOINTS = ("login", "presence", "access", "status")
 

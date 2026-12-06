@@ -82,6 +82,7 @@ class DomainModelsTest {
     @Test
     fun nodePhysicalResultsAreDistinctFromServerDecision() {
         assertEquals(AccessResult.INTERLOCK_BLOCKED, AccessResult.fromCode("interlock blocked"))
+        assertEquals(AccessResult.ALARM_ACTIVE, AccessResult.fromCode("alarm active"))
         assertEquals(AccessResult.NO_PRESENCE, AccessResult.fromCode("no presence"))
         assertEquals(AccessResult.OPENING_FAILED, AccessResult.fromCode("opening failed"))
 
@@ -90,6 +91,7 @@ class DomainModelsTest {
             setOf(
                 AccessResult.DOOR_OPENED,
                 AccessResult.INTERLOCK_BLOCKED,
+                AccessResult.ALARM_ACTIVE,
                 AccessResult.NO_PRESENCE,
                 AccessResult.OPENING_FAILED
             ),

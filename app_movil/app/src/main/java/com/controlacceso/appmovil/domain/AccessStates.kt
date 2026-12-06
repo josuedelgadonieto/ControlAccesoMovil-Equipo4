@@ -38,7 +38,7 @@ enum class RequestStatus {
  *  - **Server decision** ([NO_PERMISSION], [NOT_RECOGNIZED], [SYSTEM_ERROR]): the central
  *    server checks the user and the permission for the door. When it answers `authorized`,
  *    the result is not final yet (see [RequestStatus.PENDING]).
- *  - **Node physical result** ([DOOR_OPENED], [INTERLOCK_BLOCKED], [NO_PRESENCE],
+ *  - **Node physical result** ([DOOR_OPENED], [INTERLOCK_BLOCKED], [ALARM_ACTIVE], [NO_PRESENCE],
  *    [OPENING_FAILED]): the door node (Teams 1 and 2) reports what happened after the server
  *    authorized the access, for example that the other airlock door was still open.
  *
@@ -54,12 +54,14 @@ enum class AccessResult(
     NOT_RECOGNIZED("not recognized", R.string.result_not_recognized),
     SYSTEM_ERROR("system error", R.string.result_system_error),
     INTERLOCK_BLOCKED("interlock blocked", R.string.result_interlock_blocked),
+    ALARM_ACTIVE("alarm active", R.string.result_alarm_active),
     NO_PRESENCE("no presence", R.string.result_no_presence),
     OPENING_FAILED("opening failed", R.string.result_opening_failed);
 
     /** true if the door node reported it (the server had authorized the access). */
     val isPhysicalResult: Boolean
-        get() = this == DOOR_OPENED || this == INTERLOCK_BLOCKED || this == NO_PRESENCE || this == OPENING_FAILED
+        get() = this == DOOR_OPENED || this == INTERLOCK_BLOCKED || this == ALARM_ACTIVE ||
+            this == NO_PRESENCE || this == OPENING_FAILED
 
     companion object {
         /** Server code of the decision that is not final yet: the node still has to report. */

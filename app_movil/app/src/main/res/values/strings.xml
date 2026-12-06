@@ -62,7 +62,8 @@
     <string name="result_no_permission">You do not have permission for this door.</string>
     <string name="result_not_recognized">The system could not identify you.</string>
     <string name="result_system_error">The system could not process the request. Try again or use another access method.</string>
-    <string name="result_interlock_blocked">The other airlock door is open or the airlock is in alarm. Wait and try again.</string>
+    <string name="result_interlock_blocked">The other airlock door is open. Wait until it closes and try again.</string>
+    <string name="result_alarm_active">The airlock is in alarm, so the door stays locked. Notify the lab supervisor.</string>
     <string name="result_no_presence">The sensor no longer detects anyone in front of the door. Come closer and try again.</string>
     <string name="result_opening_failed">You had permission, but the door could not open. Notify the lab supervisor.</string>
 </resources>
