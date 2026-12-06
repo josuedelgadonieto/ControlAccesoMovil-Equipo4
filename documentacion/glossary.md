@@ -143,3 +143,22 @@ locals/comments change.
 ## 7. Rubric criteria labels
 
 Keep the `C1`–`C9` codes as-is in issues, commits and diagrams; they are the professor's labels.
+
+## 8. Added during the code rename (#20)
+
+Types added by #28 after this glossary was written, and a few names adjusted while renaming.
+
+| Current | English | Notes |
+| :--- | :--- | :--- |
+| `data/ConfiguracionRed.kt` | `data/NetworkTopology.kt` | |
+| `TopologiaRed` | `NetworkTopology` | |
+| `TopologiaRed.ServidorCentral` / `NodosPorPuerta` | `CentralServer` / `NodePerDoor` | |
+| `normalizarUrl` / `desdeConfiguracion` / `urlPara` | `normalizeUrl` / `fromConfig` / `urlFor` | |
+| `RepositorioAccesoRemoto.desdeTopologia` | `RemoteAccessRepository.fromTopology` | |
+| `ApiClient.crearServicio` / `crearRepositorio` / `topologiaPorDefecto` | `createService` / `createRepository` / `defaultTopology` | |
+| Build property `API_MODO` | `API_MODE` | value `nodes` (old `nodos` still accepted) or `central` |
+| `DeviceBiometrics.disponible` / `vinculada` / `crearClave` / `guardar` / `descartar` / `firmar` | `available` / `linkedCredential` / `createKey` / `save` / `discard` / `signWithBiometrics` | `firmar` is not `sign` to avoid confusion with `Signature.sign()` |
+| `ClaveBiometricaNueva` / `CredencialBiometrica` / `ErrorBiometrico` | `NewBiometricKey` / `BiometricCredential` / `BiometricError` | |
+| `firmarReto` (ViewModel parameter) | `signChallenge` | |
+| `estado` (fields and locals other than the ViewModel flow) | `status` | the ViewModel flow is `uiState` |
+| `LoginRequest.identificador` / `clave`, `SessionResponse.expira` | `identifier` / `password`, `expiresAt` | JSON names kept with `@SerializedName` until #8 adopts Team 3's API |

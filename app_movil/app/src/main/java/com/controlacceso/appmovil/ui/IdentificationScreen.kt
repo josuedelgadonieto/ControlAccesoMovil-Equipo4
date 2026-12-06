@@ -16,7 +16,7 @@ import com.controlacceso.appmovil.data.ApiClient
 import com.controlacceso.appmovil.data.BiometricChallengeRequest
 import com.controlacceso.appmovil.data.BiometricSessionRequest
 import com.controlacceso.appmovil.data.DeviceBiometrics
-import com.controlacceso.appmovil.data.ErrorBiometrico
+import com.controlacceso.appmovil.data.BiometricError
 import com.controlacceso.appmovil.data.LoginRequest
 import java.io.IOException
 import java.net.UnknownHostException
@@ -30,25 +30,25 @@ import kotlinx.coroutines.launch
 fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? FragmentActivity
-    val biometria = remember(context) { DeviceBiometrics(context) }
-    val disponible = activity != null && biometria.disponible(context)
-    var vinculada by remember(biometria) { mutableStateOf(biometria.vinculada()) }
-    var activarBiometria by remember { mutableStateOf(false) }
-    var identificador by remember { mutableStateOf("") }
-    var clave by remember { mutableStateOf("") }
-    var cargando by remember { mutableStateOf(false) }
+    val biometrics = remember(context) { DeviceBiometrics(context) }
+    val available = activity != null && biometrics.available(context)
+    var linkedCredential by remember(biometrics) { mutableStateOf(biometrics.linkedCredential()) }
+    var enableBiometrics by remember { mutableStateOf(false) }
+    var identifier by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    fun iniciar(operacion: suspend () -> String?) {
-        if (cargando) return
-        cargando = true
+    fun start(operation: suspend () -> String?) {
+        if (loading) return
+        loading = true
         error = null
         scope.launch {
             try {
-                val token = operacion()
+                val token = operation()
                 if (!token.isNullOrBlank()) {
-                    clave = ""
+                    password = ""
                     onLoggedIn(token)
                 }
             } catch (_: UnknownHostException) {
@@ -57,18 +57,18 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
                 error = "No se pudo verificar la conexión HTTPS con la Raspberry Pi."
             } catch (_: IOException) {
                 error = "No se pudo conectar con la Raspberry Pi."
-            } catch (problema: ErrorBiometrico) {
-                error = problema.message
+            } catch (problem: BiometricError) {
+                error = problem.message
             } catch (_: GeneralSecurityException) {
                 error = "No se pudo usar la clave del teléfono. Ingresa con tu contraseña para volver a activar la biometría."
             } catch (_: ProviderException) {
                 error = "El teléfono no pudo usar la biometría. Puedes ingresar con tu contraseña."
-            } catch (cancelacion: CancellationException) {
-                throw cancelacion
+            } catch (cancellation: CancellationException) {
+                throw cancellation
             } catch (_: IllegalStateException) {
                 error = "No se pudo completar el inicio biométrico. Puedes ingresar con tu contraseña."
             } finally {
-                cargando = false
+                loading = false
             }
         }
     }
@@ -81,32 +81,32 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
         Spacer(modifier = Modifier.height(16.dp))
 
         OutlinedTextField(
-            value = identificador,
-            onValueChange = { identificador = it },
+            value = identifier,
+            onValueChange = { identifier = it },
             label = { Text("Identificador") },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !cargando,
+            enabled = !loading,
             singleLine = true
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
         OutlinedTextField(
-            value = clave,
-            onValueChange = { clave = it },
+            value = password,
+            onValueChange = { password = it },
             label = { Text("Clave") },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !cargando,
+            enabled = !loading,
             singleLine = true,
             visualTransformation = PasswordVisualTransformation()
         )
 
-        if (disponible) {
+        if (available) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
-                    checked = activarBiometria,
-                    onCheckedChange = { activarBiometria = it },
-                    enabled = !cargando
+                    checked = enableBiometrics,
+                    onCheckedChange = { enableBiometrics = it },
+                    enabled = !loading
                 )
                 Text("Activar biometría en este teléfono")
             }
@@ -117,73 +117,73 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
             )
         }
 
-        error?.let { mensaje -> Text(mensaje, color = MaterialTheme.colorScheme.error) }
+        error?.let { message -> Text(message, color = MaterialTheme.colorScheme.error) }
         Spacer(modifier = Modifier.height(16.dp))
 
         Button(
             modifier = Modifier.fillMaxWidth(),
-            enabled = !cargando && identificador.isNotBlank() && clave.isNotBlank(),
+            enabled = !loading && identifier.isNotBlank() && password.isNotBlank(),
             onClick = {
-                iniciar {
-                    val nueva = if (activarBiometria && disponible) biometria.crearClave() else null
-                    var guardada = false
+                start {
+                    val newKey = if (enableBiometrics && available) biometrics.createKey() else null
+                    var saved = false
                     try {
-                        val respuesta = ApiClient.service.login(
-                            LoginRequest(identificador.trim(), clave, nueva?.publica)
+                        val response = ApiClient.service.login(
+                            LoginRequest(identifier.trim(), password, newKey?.publicKey)
                         )
-                        val sesion = respuesta.body()
-                        if (!respuesta.isSuccessful || sesion?.token.isNullOrBlank()) {
-                            error = mensajeLogin(respuesta.code(), biometrico = false)
-                            return@iniciar null
+                        val session = response.body()
+                        if (!response.isSuccessful || session?.token.isNullOrBlank()) {
+                            error = loginMessage(response.code(), biometric = false)
+                            return@start null
                         }
-                        if (nueva != null) {
-                            val id = sesion?.biometricCredentialId
+                        if (newKey != null) {
+                            val id = session?.biometricCredentialId
                             if (id.isNullOrBlank()) {
                                 error = "El servidor no confirmó el vínculo biométrico. Puedes entrar con tu contraseña."
-                                activarBiometria = false
-                                return@iniciar null
+                                enableBiometrics = false
+                                return@start null
                             }
-                            biometria.guardar(id, nueva.alias)
-                            guardada = true
-                            vinculada = biometria.vinculada()
+                            biometrics.save(id, newKey.alias)
+                            saved = true
+                            linkedCredential = biometrics.linkedCredential()
                         }
-                        sesion?.token
+                        session?.token
                     } finally {
-                        if (nueva != null && !guardada) biometria.descartar(nueva.alias)
+                        if (newKey != null && !saved) biometrics.discard(newKey.alias)
                     }
                 }
             }
         ) {
-            Text(if (cargando) "Verificando…" else "Ingresar con ID y contraseña")
+            Text(if (loading) "Verificando…" else "Ingresar con ID y contraseña")
         }
 
-        val credencial = vinculada
-        if (activity != null && disponible && credencial != null) {
+        val credential = linkedCredential
+        if (activity != null && available && credential != null) {
             OutlinedButton(
                 onClick = {
-                    clave = ""
-                    iniciar {
-                        val reto = ApiClient.service.createBiometricChallenge(
-                            BiometricChallengeRequest(credencial.id)
+                    password = ""
+                    start {
+                        val challenge = ApiClient.service.createBiometricChallenge(
+                            BiometricChallengeRequest(credential.id)
                         )
-                        val valor = reto.body()?.challenge
-                        if (!reto.isSuccessful || valor.isNullOrBlank()) {
-                            error = mensajeLogin(reto.code(), biometrico = true)
-                            return@iniciar null
+                        val challengeValue = challenge.body()?.challenge
+                        if (!challenge.isSuccessful || challengeValue.isNullOrBlank()) {
+                            error = loginMessage(challenge.code(), biometric = true)
+                            return@start null
                         }
-                        val firma = biometria.firmar(activity, credencial.alias, valor)
-                        val respuesta = ApiClient.service.loginBiometrically(
-                            BiometricSessionRequest(valor, firma)
+                        val signature = biometrics.signWithBiometrics(activity, credential.alias, challengeValue)
+                        val response = ApiClient.service.loginBiometrically(
+                            BiometricSessionRequest(challengeValue, signature)
                         )
-                        val token = respuesta.body()?.token
-                        if (!respuesta.isSuccessful || token.isNullOrBlank()) {
-                            error = mensajeLogin(respuesta.code(), biometrico = true)
-                            return@iniciar null
+                        val token = response.body()?.token
+                        if (!response.isSuccessful || token.isNullOrBlank()) {
+                            error = loginMessage(response.code(), biometric = true)
+                            return@start null
                         }
                         token
                     }
                 },
-                enabled = !cargando,
+                enabled = !loading,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Ingresar con biometría")
@@ -192,8 +192,8 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
     }
 }
 
-private fun mensajeLogin(codigo: Int, biometrico: Boolean): String = when (codigo) {
-    401 -> if (biometrico) "La credencial biométrica no es válida. Reintenta o usa tu contraseña."
+private fun loginMessage(code: Int, biometric: Boolean): String = when (code) {
+    401 -> if (biometric) "La credencial biométrica no es válida. Reintenta o usa tu contraseña."
            else "Identificador o clave incorrectos."
     429 -> "Demasiados intentos. Espera antes de volver a intentar."
     503 -> "El servicio de autenticación no está disponible."

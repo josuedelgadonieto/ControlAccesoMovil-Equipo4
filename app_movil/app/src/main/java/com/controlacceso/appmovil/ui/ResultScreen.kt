@@ -11,15 +11,15 @@ import kotlinx.coroutines.delay
 @Composable
 fun ResultScreen(
     result: String = "pending",
-    mensajeEstado: String? = null,
-    procesando: Boolean = false,
-    onConsultarEstado: (() -> Unit)? = null,
+    statusMessage: String? = null,
+    isProcessing: Boolean = false,
+    onCheckStatus: (() -> Unit)? = null,
     onReturnToStandby: () -> Unit
 ) {
-    // LAC-86: con un resultado definitivo (no está procesando, y no se le está
-    // ofreciendo "Consultar estado"), regresa solo al inicio tras unos segundos.
-    LaunchedEffect(procesando, onConsultarEstado) {
-        if (!procesando && onConsultarEstado == null) {
+    // LAC-86: with a final result (not processing, and "Check status" is not
+    // offered), it returns to the start screen by itself after a few seconds.
+    LaunchedEffect(isProcessing, onCheckStatus) {
+        if (!isProcessing && onCheckStatus == null) {
             delay(6_000L)
             onReturnToStandby()
         }
@@ -31,24 +31,24 @@ fun ResultScreen(
     ) {
         Text("Resultado", style = MaterialTheme.typography.headlineSmall)
         Spacer(modifier = Modifier.height(16.dp))
-        Text(mensajeEstado ?: mensajePara(result))
+        Text(statusMessage ?: messageFor(result))
         Spacer(modifier = Modifier.height(16.dp))
 
-        if (onConsultarEstado != null) {
-            Button(onClick = onConsultarEstado, enabled = !procesando) {
+        if (onCheckStatus != null) {
+            Button(onClick = onCheckStatus, enabled = !isProcessing) {
                 Text("Consultar estado")
             }
             Spacer(modifier = Modifier.height(8.dp))
         }
 
-        Button(onClick = onReturnToStandby, enabled = !procesando) {
+        Button(onClick = onReturnToStandby, enabled = !isProcessing) {
             Text("Volver al inicio")
         }
     }
 }
 
-// FR-28: una falla técnica nunca se muestra como acceso denegado.
-private fun mensajePara(result: String): String = when (result) {
+// FR-28: a technical failure is never shown as access denied.
+private fun messageFor(result: String): String = when (result) {
     "autorizado" -> "Acceso autorizado"
     "sin_permiso" -> "Acceso denegado"
     "no_reconocido" -> "Usuario no reconocido"

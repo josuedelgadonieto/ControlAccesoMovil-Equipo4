@@ -20,30 +20,30 @@ object ApiClient {
         .build()
 
     /**
-     * Cliente por defecto mantenido por compatibilidad mientras #4 migra la navegación a AccesoViewModel.
+     * Default client kept for compatibility until #4 moves the navigation to AccessViewModel.
      */
     val service: ApiService by lazy {
-        crearServicio(BuildConfig.API_URL_CENTRAL)
+        createService(BuildConfig.API_URL_CENTRAL)
     }
 
-    fun crearServicio(urlBase: String): ApiService {
-        val urlNormalizada = TopologiaRed.normalizarUrl(urlBase)
+    fun createService(baseUrl: String): ApiService {
+        val normalizedUrl = NetworkTopology.normalizeUrl(baseUrl)
         return Retrofit.Builder()
-            .baseUrl(urlNormalizada)
+            .baseUrl(normalizedUrl)
             .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(ApiService::class.java)
     }
 
-    fun topologiaPorDefecto(): TopologiaRed = TopologiaRed.desdeConfiguracion(
-        modo = BuildConfig.API_MODO,
-        urlCentral = BuildConfig.API_URL_CENTRAL,
-        urlExterior = BuildConfig.API_URL_EXTERIOR,
-        urlInterior = BuildConfig.API_URL_INTERIOR
+    fun defaultTopology(): NetworkTopology = NetworkTopology.fromConfig(
+        mode = BuildConfig.API_MODE,
+        centralUrl = BuildConfig.API_URL_CENTRAL,
+        exteriorUrl = BuildConfig.API_URL_EXTERIOR,
+        interiorUrl = BuildConfig.API_URL_INTERIOR
     )
 
-    fun crearRepositorio(
-        topologia: TopologiaRed = topologiaPorDefecto()
-    ): RepositorioAccesoRemoto = RepositorioAccesoRemoto.desdeTopologia(topologia)
+    fun createRepository(
+        topology: NetworkTopology = defaultTopology()
+    ): RemoteAccessRepository = RemoteAccessRepository.fromTopology(topology)
 }
