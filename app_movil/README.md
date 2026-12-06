@@ -1,15 +1,18 @@
 # AppMovil
 
-Android client for ControlAccesoLocal. After signing in, the user can request
-access when the Raspberry Pi reports PIR presence. The Raspberry Pi checks
-permissions and returns the access result.
+Android client of the two-door airlock. The app talks only to Team 3's central
+server: the user logs in with their identifier after an identity check on the
+phone, picks a door, requests access when that door reports PIR presence, and
+sees the result reported by the door node. The server decides permissions.
 
 ## Build and run
 
 - Android Studio with the Android SDK used by `app/build.gradle.kts`.
 - Minimum runtime SDK is Android 7.0 (API 24).
-- The Raspberry Pi must run the HTTPS API on the same local network. See the
-  [mobile API contract](../docs/mobile_api_contract.md) for setup.
+- Team 3's central server must be reachable over HTTPS on the same network
+  (`-PAPI_URL_CENTRAL`, default `https://servidor-central.local:8443/`). For
+  local tests use [`mock_server/`](../mock_server/README.md). Routes are in
+  [the integration proposal](../docs/integration_proposal.md).
 
 To install a debug build on a connected Android device from this directory:
 
@@ -19,25 +22,22 @@ bash ./gradlew :app:installDebug
 
 ## Sign in
 
-1. To use a passcode, enter the project user ID and passcode.
-2. To link a compatible phone, configure a Class 3 biometric in Android
-   settings. On a password sign-in, select **Activar biometría en este
-   teléfono**. The Raspberry Pi must have the biometric credential migration.
-3. Return to identification and select **Ingresar con biometría**. Follow the
-   Android prompt. A successful sign-in opens **Solicitud de acceso**.
-   Android may provide a fingerprint or face, depending on the device.
+1. Type the identifier. After the first successful log in, the phone fills it in.
+2. Tap **Verify identity and log in** and confirm with the fingerprint or the
+   phone's screen lock (PIN, pattern or password). Nothing of this check leaves
+   the phone; the server only receives the identifier.
+3. A successful log in opens the access request screen.
 
-The Moto e13 was tested with ID and passcode. Android reported no Class 3
-biometric available to the app on that test device. Biometric sign-in on a
-compatible handset remains to be tested.
+The phone needs a fingerprint or a screen lock. The Moto e13 has no Class 3
+biometric, so the app accepts weak biometrics and the screen lock.
 
 ## Source layout
 
 | Package | Responsibility |
 | --- | --- |
 | `ui/` | Identification, access request, and result screens |
-| `navigation/` | Navigation, session state, presence checks, and access request status |
-| `data/` | HTTP service, transport models, and the Android Keystore biometric credential |
+| `navigation/` | Navigation driven by `AccessViewModel` |
+| `data/` | Team 3's HTTP service, transport models, and the identity check on the phone |
 
 - [Android class design](../docs/android_class_design.md)
-- [Original mobile wireframes](../wireframe/app). The identification mockups show the earlier passcode layout. The current identification screen adds phone linking and invokes the Android system prompt for biometric sign-in.
+- [Original mobile wireframes](../wireframe/app). The identification mockups show the earlier passcode layout. The current screen asks only for the identifier and invokes the Android system prompt.

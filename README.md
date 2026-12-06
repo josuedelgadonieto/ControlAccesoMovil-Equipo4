@@ -13,14 +13,14 @@ Subsystem owned by **Triad Team 4 (Mobile application and UML modeling)** for th
 | ID | Official Criterion | Points | Current status on `main` / Linked Issues |
 | :---: | :--- | :---: | :--- |
 | **C1** | Previously developed mobile application recovered and adapted | **5** | ✅ Baseline `app_movil/` and `wireframe/app/` recovered; provenance in [`docs/recovery_traceability.md`](./docs/recovery_traceability.md) (PR #12); physical APK validation pending in `#9` |
-| **C2** | User can identify themselves and submit an access request from the app | **5** | 🔄 `AccessViewModel` + `AccessDoor` (`EXTERIOR` / `INTERIOR`) in `main` (`#1`, `#20`); Compose screens & `strings.xml` wiring pending in `#4` and `#21` |
-| **C3** | Access request is enabled according to system PIR presence detection | **5** | 🔄 `AccessViewModel` PIR polling and `RemoteAccessRepository.getPresence()` in `main` (`#1`, `#8`); UI binding pending in `#4` |
-| **C4** | Application communicates properly with the system and receives grant or denial | **5** | 🔄 `RemoteAccessRepository` and `NetworkTopology` (`CentralServer` / `NodePerDoor`) merged (`#8`); Team 3/2 API agreement & TLS cert in `#2`; end-to-end demo without `mock_server/` in `#9` |
-| **C5** | Application displays results and error conditions properly and returns to idle state | **5** | 🔄 `AccessResult` (including physical node outcomes `INTERLOCK_BLOCKED`, `NO_PRESENCE`, `OPENING_FAILED`), JUnit suite (`#5`), and idle reset logic in `main`; UI binding pending in `#4` |
-| **C6** | Implementation maintains an object-oriented organization | **5** | ✅ Pure `domain/` OOP layer (`#7`), `AccessViewModel` (`#1`), `RemoteAccessRepository` & `NetworkTopology` (`#8`), and English naming refactor (`#19`, `#20`) merged |
-| **C7** | UML Use Case diagram matches the final application | **5** | 🔄 PlantUML base (`uml/01_casos_de_uso.puml`) in `main` (PR #14); English translation in `#22` and final Enterprise Architect Package `04` sync in `#3` |
-| **C8** | UML Class diagram matches the actually implemented classes | **5** | 🔄 PlantUML base (`uml/02_diagrama_clases.puml`) updated for `#8`; post-`#20` English translation in `#22` and final 1:1 EA Package `04` sync in `#3` |
-| **C9** | UML Sequence and Activity diagrams of a full access operation | **5** | 🔄 Sequence & activity PlantUML (`uml/03_diagrama_secuencia.puml`, `uml/04_diagrama_actividad.puml`) merged with physical node outcomes (PR #16, PR #29); English translation in `#22` and EA Package `04` sync in `#3` |
+| **C2** | User can identify themselves and submit an access request from the app | **5** | 🔄 `AccessViewModel` + `AccessDoor` (`#1`, `#20`), Compose screens wired to the ViewModel (`#4`), `strings.xml` (`#21`); log in with the identifier after a fingerprint check, as Team 3 expects (`#39`); end-to-end demo in `#9` |
+| **C3** | Access request is enabled according to system PIR presence detection | **5** | 🔄 PIR polling of `GET /presence?door=EXTERIOR\|INTERIOR` on Team 3's server (`#1`, `#8`, `#39`), bound to `RequestScreen` (`#4`); end-to-end demo in `#9` |
+| **C4** | Application communicates properly with the system and receives grant or denial | **5** | 🔄 `RemoteAccessRepository` speaks Team 3's API (`/auth/login`, `/presence`, `/access/mobile`, `GET /access/mobile/{requestId}`, `/auth/logout`) (`#39`); mock follows the same API (`#40`); TLS certificate in `#41`; end-to-end demo without `mock_server/` in `#9` |
+| **C5** | Application displays results and error conditions properly and returns to idle state | **5** | 🔄 `AccessResult` with server decisions and physical node outcomes (`DOOR_OPENED`, `INTERLOCK_BLOCKED`, `NO_PRESENCE`, `OPENING_FAILED`); `authorized` waits for the node, 20 s timeout with "check status" (`#39`); JUnit suite (`#5`) and idle reset bound to `ResultScreen` (`#4`) |
+| **C6** | Implementation maintains an object-oriented organization | **5** | ✅ Pure `domain/` OOP layer (`#7`), `AccessViewModel` (`#1`), `RemoteAccessRepository` (`#8`, `#39`), and English naming refactor (`#19`, `#20`) merged |
+| **C7** | UML Use Case diagram matches the final application | **5** | 🔄 `uml/01_use_cases.puml` in English (`#22`) and updated to Team 3's flow (`#39`); Enterprise Architect Package `04` sync in `#3` |
+| **C8** | UML Class diagram matches the actually implemented classes | **5** | 🔄 `uml/02_class_diagram.puml` matches the Kotlin classes 1:1 (`#22`, `#39`); EA Package `04` sync in `#3` |
+| **C9** | UML Sequence and Activity diagrams of a full access operation | **5** | 🔄 `uml/03_sequence_diagram.puml` and `uml/04_activity_diagram.puml` follow Team 3's routes and the node's physical outcomes (`#16`, `#29`, `#39`); EA Package `04` sync in `#3` |
 | | **Total Triad Team 4 Checklist** | **45** | *(+ 15% General Integration + 20% Unified 8-page report + 20% Presentation & oral defense)* |
 
 ---
@@ -29,7 +29,7 @@ Subsystem owned by **Triad Team 4 (Mobile application and UML modeling)** for th
 
 1. **No permission logic or embedded simulations inside the mobile app:** The app never decides permissions, never lets users select their own role, and never embeds user catalogs, demo credentials, `127.0.0.1` fallbacks, or simulation modes. User roles and per-door permissions are always resolved by the central server / database.
 2. **External, temporary mock server only:** [`mock_server/`](./mock_server/README.md) lives strictly outside `app_movil/` to test two-door flows and physical interlock scenarios independently while Teams 1, 2, and 3 finish integration. It is removed before final integration (`#9`).
-3. **Agreed network contract:** Starts from [`docs/mobile_api_contract.md`](./docs/mobile_api_contract.md) (`POST /sessions`, `DELETE /sessions`, `POST /sessions/biometric/challenge`, `POST /sessions/biometric`, `GET /presence`, `POST /access-requests`, `GET /access-requests/{request_id}`). The two-door integration proposal aligning with Team 3's BPMN flow (`app -> central server -> door node`) is tracked in [`docs/integration_proposal.md`](./docs/integration_proposal.md).
+3. **Agreed network contract:** The app talks only to Team 3's central server (`app -> central server -> door node`): `POST /auth/login`, `POST /auth/logout`, `GET /presence?door=`, `POST /access/mobile` and `GET /access/mobile/{requestId}`. The agreement with Teams 1, 2 and 3 is in [`docs/integration_proposal.md`](./docs/integration_proposal.md). The original single-Raspberry contract ([`docs/mobile_api_contract.md`](./docs/mobile_api_contract.md)) is kept only as history.
 
 ---
 
@@ -40,7 +40,7 @@ ControlAccesoMovil-Equipo4/
 ├── app_movil/                              # Native Android app (Kotlin + Jetpack Compose + Gradle)
 │   ├── app/src/main/java/com/controlacceso/appmovil/
 │   │   ├── domain/                         # Pure POO models & AccessRepository contract (#7, #20)
-│   │   ├── data/                           # Retrofit ApiService, NetworkTopology, RemoteAccessRepository (#8, #20)
+│   │   ├── data/                           # Retrofit ApiService, RemoteAccessRepository, DeviceBiometrics (#8, #20, #39)
 │   │   ├── ui/                             # AccessViewModel & Jetpack Compose screens (#1, #4, #20)
 │   │   └── navigation/                     # AppNavigation & Routes
 │   └── app/src/test/...                    # JUnit unit tests (domain, ViewModel, RemoteAccessRepository)
@@ -48,8 +48,8 @@ ControlAccesoMovil-Equipo4/
 │   └── app/                                # Original mobile wireframes (01, 02, 03)
 ├── docs/                                   # Architecture, traceability, contracts, and glossary
 │   ├── android_class_design.md             # Recovered OOP design from ControlAccesoLocal
-│   ├── mobile_api_contract.md              # Original Raspberry Pi OpenAPI HTTPS contract
-│   ├── mobile_security.md                  # TLS, Bearer sessions, and Android Keystore biometrics spec
+│   ├── mobile_api_contract.md              # Historical: original single-Raspberry contract
+│   ├── mobile_security.md                  # Historical: original single-Raspberry security spec
 │   ├── integration_proposal.md             # Two-door integration proposal with Teams 1, 2, and 3 (#2)
 │   ├── recovery_traceability.md            # C1 commit provenance and author attribution
 │   ├── glossary.md                         # ES -> EN naming glossary for Epic #25 (#19)
@@ -83,9 +83,8 @@ cd app_movil
 The debug installer is generated at `app_movil/app/build/outputs/apk/debug/app-debug.apk` and is built automatically on every Pull Request and push to `main` via **GitHub Actions** (artifact `ControlAccesoMovil-Equipo4-APK`).
 
 ### Configurable Network Hosts (no hardcoded `127.0.0.1`)
-`app_movil/app/build.gradle.kts` exposes Gradle properties to switch between **Central Server** (`central`, default) and **Node Per Door** (`nodes`):
-- `-PAPI_MODE=central` with `-PAPI_URL_CENTRAL=https://<server-host>:8443/` *(default `https://raspberrypi.local:8000/`)*
-- `-PAPI_MODE=nodes` with `-PAPI_URL_EXTERIOR=...` and `-PAPI_URL_INTERIOR=...` *(defaults `https://nodo-exterior.local:8000/` and `https://nodo-interior.local:8000/`)*
+The app only talks to Team 3's central server. `app_movil/app/build.gradle.kts` reads its URL from one Gradle property:
+- `-PAPI_URL_CENTRAL=https://<server-host>:8443/` *(default `https://servidor-central.local:8443/`)*
 
 ---
 

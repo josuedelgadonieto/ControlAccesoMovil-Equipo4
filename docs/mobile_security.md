@@ -1,5 +1,7 @@
 # Mobile API security
 
+> **Historical.** This document describes the original single-Raspberry app recovered from `Gowrgie/ControlAccesoLocal` (C1). The app no longer uses these routes: it follows Team 3's central server since #39. See [`integration_proposal.md`](./integration_proposal.md).
+
 ## TLS and network access
 
 - LAC-99 must serve the mobile API over HTTPS with TLS 1.2 or newer at

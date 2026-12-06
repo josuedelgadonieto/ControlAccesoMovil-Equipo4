@@ -19,23 +19,24 @@ Derived from [`docs/uml_use_cases.md`](../docs/uml_use_cases.md) (originally fro
 
 | Use Case | Origin | Criterion |
 |---|---|---|
-| Log in (with ID & password / with biometrics) | Preserved | C2 |
-| Link this phone | Preserved | C2 |
+| Log in with the identifier | Adapted: Team 3 only receives the identifier (`#39`) | C2 |
+| **Verify identity on the phone (fingerprint or screen lock)** | **New**: replaces the password and the server-signed challenge (`#39`) | C2 |
+| Link this phone | Adapted: the phone remembers the last identifier | C2 |
 | Use secure local connection | Preserved | C4 |
 | **Select door (exterior / interior)** | **New** | C2 |
 | **Check PIR presence at the door** | Adapted: single PIR extended per door | C3 |
 | Request access | Preserved | C2, C4 |
-| **Follow the request** | **New**: explicit polling of `GET /access-requests/{id}` | C4 |
+| **Follow the request** | **New**: polling of `GET /access/mobile/{requestId}` until the node reports | C4 |
 | View access result | Preserved | C5 |
 | View technical failure | Preserved | C5 |
-| **View expired request** | **New**: `EXPIRED` contract state | C5 |
-| **View blocked door (interlock / no presence)** | **New**: airlock interlock (Team 1), lost presence, or failed opening | C5 |
+| **View unconfirmed opening** | **New**: the node did not report in 20 s; the same request can be checked again | C5 |
+| **View blocked door (interlock / no presence / opening failed)** | **New**: airlock interlock (Team 1), lost presence, or failed opening | C5 |
 | Return to idle state | Preserved | C5 |
 
 **Actors:**
 - **Registered user** (identifies on the mobile app).
-- **Access system**: central server (Team 3) and/or door node (Team 2), depending on the topology (`NetworkTopology`). It resolves permissions and hardware interlock; the app never decides access.
-- **Android biometric service** (`BiometricPrompt` + Android Keystore).
+- **Access system**: central server (Team 3), which orders the door node (Teams 2 and 1). The app only talks to the server. It resolves permissions and hardware interlock; the app never decides access.
+- **Android biometric service** (`BiometricPrompt`: fingerprint or screen lock).
 
 ---
 
@@ -47,19 +48,19 @@ Derived from [`docs/uml_use_cases.md`](../docs/uml_use_cases.md) (originally fro
 |---|---|---|
 | `domain` | `AccessDoor`, `MobileSession`, `IdentifiedUser`, `PresenceState`, `RequestStatus`, `AccessResult`, `AccessRequest`, `OperationResult`, `AccessRepository` | Pure OOP domain model & repository contract (C6) |
 | `ui` | `AccessViewModel`, `AccessUiState`, `AccessScreen`, `UiText`, `IdentificationScreen`, `RequestScreen`, `ResultScreen` | Identification → Request → Result flow (C2, C3, C5) |
-| `data` | `ApiService`, `ApiClient`, `DeviceBiometrics` (+ `NewBiometricKey`, `BiometricCredential`, `BiometricError`), `NetworkTopology`, `RemoteAccessRepository`, DTOs (`AccessRequestModels`, `SessionModels`) | Network topologies (`CentralServer` / `NodePerDoor`), Retrofit/TLS, Keystore biometrics (C4) |
+| `data` | `ApiService`, `ApiClient`, `DeviceBiometrics` (+ `BiometricError`), `RemoteAccessRepository`, DTOs (`LoginRequest`, `LoginResponse`, `LogoutRequest`, `PresenceResponse`, `MobileAccessRequest`, `MobileAccessResponse`) | Team 3's API over Retrofit/TLS, identity check on the phone (C4) |
 | `navigation` | `AppNavigation`, `Routes` | Screen navigation driven by `AccessViewModel` (`#4`) |
 
 Design decisions captured in the class diagram:
 - `AccessViewModel` depends strictly on the **`AccessRepository` interface**, allowing JUnit unit tests to inject a fake repository and isolating any Team 2 / Team 3 API adjustments inside `data/`.
-- `AccessResult` distinguishes **server authorization decisions** (`AUTHORIZED`, `NO_PERMISSION`, `NOT_RECOGNIZED`, `SYSTEM_ERROR`) from **door node physical outcomes** (`INTERLOCK_BLOCKED`, `NO_PRESENCE`, `OPENING_FAILED`). The client never decides either.
+- `AccessResult` distinguishes **server authorization decisions** (`NO_PERMISSION`, `NOT_RECOGNIZED`, `SYSTEM_ERROR`) from **door node physical outcomes** (`DOOR_OPENED`, `INTERLOCK_BLOCKED`, `NO_PRESENCE`, `OPENING_FAILED`). The server's `authorized` is not final: the request stays `PENDING` until the node reports. The client never decides either.
 
 ---
 
 ## Sequence & Activity (`C9`)
 
 `03_sequence_diagram.puml` and `04_activity_diagram.puml` model a complete two-door access operation end to end:
-1. User identification (ID + password, optional device linking, or Android biometrics).
+1. User identification: identity check on the phone (fingerprint or screen lock), then `POST /auth/login` with the identifier.
 2. Door selection (`EXTERIOR` or `INTERIOR`) and periodic PIR presence polling (enabling **Request access** only when presence is `Active`).
-3. Idempotent request submission (UUID) and status polling (`PENDING` / `BUSY` → `COMPLETED` or `EXPIRED`).
+3. Idempotent request submission (`POST /access/mobile` with a UUID) and status polling of `GET /access/mobile/{requestId}` while the result is `authorized` (20 s limit, then "check status").
 4. Separate rendering of granted/denied server results, **physical node outcomes** (`INTERLOCK_BLOCKED`, `NO_PRESENCE`, `OPENING_FAILED`), HTTP/network failures (`401`, `429`, `503`), and automatic/manual return to idle (`Log out`).

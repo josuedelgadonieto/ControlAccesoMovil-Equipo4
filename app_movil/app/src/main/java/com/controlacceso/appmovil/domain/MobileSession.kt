@@ -1,18 +1,15 @@
 package com.controlacceso.appmovil.domain
 
 /**
- * Authenticated session issued by the server as a Bearer token.
- * The password is never stored in this model.
+ * Session issued by Team 3's central server (`POST /auth/login` → `sessionToken`).
+ * The app sends the token in the body of each access request. It lasts 8 hours on the
+ * server; when it is no longer valid the server answers 401.
  */
 data class MobileSession(
     val token: String,
-    val expiresAtIso: String,
-    val user: IdentifiedUser? = null,
-    val biometricCredentialId: String? = null
+    val user: IdentifiedUser? = null
 ) {
     init {
-        require(token.isNotBlank()) { "El token de sesión no puede estar vacío." }
+        require(token.isNotBlank()) { "The session token cannot be empty." }
     }
-
-    fun authorizationHeader(): String = "Bearer $token"
 }

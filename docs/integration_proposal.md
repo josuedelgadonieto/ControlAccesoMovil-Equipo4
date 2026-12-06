@@ -31,7 +31,7 @@ What we know of the other teams (checked 2026-12-05):
 We adopt the flow Team 3 already designed in
 [`diagrams/BPMN-Access-Request.md`](https://github.com/Gowrgie/CentralServerInformationManagement/blob/main/diagrams/BPMN-Access-Request.md):
 **the app talks to the central server, and the server notifies the door node.**
-The app adapts to Team 3's routes (issue #8). We only ask for what the app needs to meet the rubric.
+The app adapts to Team 3's routes (issue #39). We only ask for what the app needs to meet the rubric.
 
 ```
  App ──(1) POST /auth/login {identifier} ─────────────────▶ Central server (Team 3)
@@ -49,16 +49,17 @@ The app adapts to Team 3's routes (issue #8). We only ask for what the app needs
      ◀──────── final result: door opened / no permission / interlock blocked / no presence / ...
 ```
 
-What the app changes (Team 4, issue #8):
+What the app changed (Team 4, issue #39):
 
-| Today (recovered app) | After adapting |
+| Recovered app | Now (Team 3's API) |
 | :--- | :--- |
-| `POST /sessions` (ID + password) | `POST /auth/login` (`identifier`) |
-| `POST /access-requests` + `GET /access-requests/{id}` | `POST /access/mobile` (+ status route, see 3.2) |
-| `GET /presence` on the Raspberry Pi | Presence route agreed with Teams 2 and 3 (3.3) |
-| `DELETE /sessions` | `POST /auth/logout` if added (3.5); otherwise the app only discards the token |
-| Biometric challenge signed by the server | Local biometric check on the phone **before** `/auth/login`, as Team 3's guide expects ("the identifier of the user already verified on the phone") |
-| Spanish result codes | Contract vocabulary (already supported) |
+| `POST /sessions` (ID + password) | `POST /auth/login` (`identifier`) → `sessionToken` |
+| Biometric challenge signed by the server | Fingerprint check on the phone **before** `/auth/login` (BiometricPrompt), as Team 3's guide expects ("the identifier of the user already verified on the phone"). The phone remembers the last identifier. |
+| `GET /presence` on the Raspberry Pi, with Bearer token | `GET /presence?door=EXTERIOR\|INTERIOR` on the central server, no session |
+| `POST /access-requests` + `GET /access-requests/{id}` | `POST /access/mobile` `{sessionToken, door, requestId}` + `GET /access/mobile/{requestId}` |
+| `DELETE /sessions` | `POST /auth/logout` `{sessionToken}` |
+| `state` + `result` (`pending`, `busy`, `expired`…) | Only `result`: `authorized` means "waiting for the node"; any other value is final. After 20 s without a physical result the app shows "not confirmed" and lets the user check the same `requestId` again. |
+| Spanish result codes, `API_MODE` with one node per door | Contract vocabulary only; one URL (`API_URL_CENTRAL`) |
 
 ---
 
@@ -109,7 +110,7 @@ Team 3 already has the server side ready. Your node must call these routes (TLS 
 | Contract v1 (wire) | Produced by | Mock-up (Team 1) | App (`AccessResult`) | Shown to the user |
 | :--- | :--- | :--- | :--- | :--- |
 | `authorized` | server | — | *(not final: keep polling)* | Opening the door… |
-| `door opened` | node | door opens | `AUTHORIZED` | Access granted |
+| `door opened` | node | door opens | `DOOR_OPENED` | Door opened, you may enter |
 | `no permission` | server | — | `NO_PERMISSION` | No permission for this door |
 | `not recognized` | server | — | `NOT_RECOGNIZED` | Could not identify you |
 | `system error` | server | — | `SYSTEM_ERROR` | System error, try again |

@@ -7,6 +7,10 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
+/**
+ * Builds the HTTP client for Team 3's central server. The app only talks to that server;
+ * it never connects to a door node (docs/integration_proposal.md, section 2).
+ */
 object ApiClient {
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
@@ -19,24 +23,24 @@ object ApiClient {
         .addInterceptor(loggingInterceptor)
         .build()
 
-    fun createService(baseUrl: String): ApiService {
-        val normalizedUrl = NetworkTopology.normalizeUrl(baseUrl)
-        return Retrofit.Builder()
-            .baseUrl(normalizedUrl)
-            .client(okHttpClient)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(ApiService::class.java)
+    /** Checks the scheme and adds the final slash Retrofit needs. */
+    fun normalizeUrl(url: String): String {
+        val cleaned = url.trim()
+        require(cleaned.isNotEmpty()) { "The server base URL cannot be empty." }
+        require(cleaned.startsWith("https://") || cleaned.startsWith("http://")) {
+            "The base URL must start with https:// or http://: $cleaned"
+        }
+        return if (cleaned.endsWith("/")) cleaned else "$cleaned/"
     }
 
-    fun defaultTopology(): NetworkTopology = NetworkTopology.fromConfig(
-        mode = BuildConfig.API_MODE,
-        centralUrl = BuildConfig.API_URL_CENTRAL,
-        exteriorUrl = BuildConfig.API_URL_EXTERIOR,
-        interiorUrl = BuildConfig.API_URL_INTERIOR
-    )
+    fun createService(baseUrl: String): ApiService = Retrofit.Builder()
+        .baseUrl(normalizeUrl(baseUrl))
+        .client(okHttpClient)
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+        .create(ApiService::class.java)
 
     fun createRepository(
-        topology: NetworkTopology = defaultTopology()
-    ): RemoteAccessRepository = RemoteAccessRepository.fromTopology(topology)
+        baseUrl: String = BuildConfig.API_URL_CENTRAL
+    ): RemoteAccessRepository = RemoteAccessRepository(createService(baseUrl))
 }

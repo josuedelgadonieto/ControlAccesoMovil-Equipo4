@@ -1,14 +1,20 @@
 package com.controlacceso.appmovil.data
 
-import com.google.gson.annotations.SerializedName
-
-data class AccessRequestCreate(
-    @SerializedName("request_id") val requestId: String,
-    val door: String? = null
+/** `POST /access/mobile`: the app sends its own requestId to check the result later. */
+data class MobileAccessRequest(
+    val sessionToken: String,
+    val door: String,
+    val requestId: String
 )
 
-data class AccessRequestStatus(
-    @SerializedName("request_id") val requestId: String,
-    val state: String,    // "present" | "pending" | "busy" | "complete" | "expired"
-    val result: String?   // "autorizado" | "sin_permiso" | "no_reconocido" | "error_sistema" | "bloqueado_interbloqueo" | "sin_presencia" | "falla_apertura" (or their English equivalents) | null
+/**
+ * Answer of `POST /access/mobile` and `GET /access/mobile/{requestId}`.
+ * [result] is "authorized" until the node reports "door opened", "interlock blocked",
+ * "opening failed" or "no presence"; or a rejection: "no permission", "not recognized",
+ * "system error".
+ */
+data class MobileAccessResponse(
+    val requestId: String?,
+    val door: String?,
+    val result: String?
 )
