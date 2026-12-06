@@ -1,14 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
     <!--
-        Al cerrar el acuerdo de certificados TLS con los Equipos 2 y 3 (issue #2 / #8),
-        sustituir res/raw/raspberrypi_cert.pem por el certificado oficial emitido para
-        el servidor central y/o los nodos de cada puerta.
+        The app only talks to Team 3's central server (HTTPS on 8443).
+        Issue #41 replaces res/raw/raspberrypi_cert.pem with Team 3's certificate
+        and the domain below with the agreed server name or IP.
     -->
     <domain-config>
-        <domain includeSubdomains="true">raspberrypi.local</domain>
-        <domain includeSubdomains="true">nodo-exterior.local</domain>
-        <domain includeSubdomains="true">nodo-interior.local</domain>
+        <domain includeSubdomains="true">servidor-central.local</domain>
         <trust-anchors>
             <certificates src="@raw/raspberrypi_cert"/>
         </trust-anchors>

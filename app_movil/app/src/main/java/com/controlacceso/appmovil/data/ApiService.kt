@@ -1,39 +1,27 @@
 package com.controlacceso.appmovil.data
 
 import retrofit2.Response
-import retrofit2.http.*
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
 
+/** Mobile routes of Team 3's central server (CSIM-19). */
 interface ApiService {
 
-    @POST("sessions")
-    suspend fun login(@Body request: LoginRequest): Response<SessionResponse>
+    @POST("auth/login")
+    suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 
-    @POST("sessions/biometric/challenge")
-    suspend fun createBiometricChallenge(
-        @Body request: BiometricChallengeRequest
-    ): Response<BiometricChallenge>
-
-    @POST("sessions/biometric")
-    suspend fun loginBiometrically(@Body request: BiometricSessionRequest): Response<SessionResponse>
-
-    @DELETE("sessions")
-    suspend fun logout(@Header("Authorization") bearerToken: String): Response<Unit>
+    @POST("auth/logout")
+    suspend fun logout(@Body request: LogoutRequest): Response<Unit>
 
     @GET("presence")
-    suspend fun getPresence(
-        @Header("Authorization") bearerToken: String,
-        @Query("door") door: String? = null
-    ): Response<PresenceResponse>
+    suspend fun getPresence(@Query("door") door: String): Response<PresenceResponse>
 
-    @POST("access-requests")
-    suspend fun createAccessRequest(
-        @Header("Authorization") bearerToken: String,
-        @Body request: AccessRequestCreate
-    ): Response<AccessRequestStatus>
+    @POST("access/mobile")
+    suspend fun requestAccess(@Body request: MobileAccessRequest): Response<MobileAccessResponse>
 
-    @GET("access-requests/{requestId}")
-    suspend fun getAccessRequestStatus(
-        @Header("Authorization") bearerToken: String,
-        @Path("requestId") requestId: String
-    ): Response<AccessRequestStatus>
+    @GET("access/mobile/{requestId}")
+    suspend fun getAccessStatus(@Path("requestId") requestId: String): Response<MobileAccessResponse>
 }

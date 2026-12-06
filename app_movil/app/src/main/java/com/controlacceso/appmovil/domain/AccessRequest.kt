@@ -12,8 +12,7 @@ data class AccessRequest(
     val status: RequestStatus = RequestStatus.PENDING,
     val result: AccessResult? = null
 ) {
-    fun isFinished(): Boolean =
-        status == RequestStatus.COMPLETED || status == RequestStatus.EXPIRED
+    fun isFinished(): Boolean = status == RequestStatus.COMPLETED
 
     fun withUpdate(
         newStatus: RequestStatus,

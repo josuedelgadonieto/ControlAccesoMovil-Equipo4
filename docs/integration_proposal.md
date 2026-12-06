@@ -32,7 +32,7 @@ We adopt the flow Team 3 already designed in
 [`diagrams/BPMN-Access-Request.md`](https://github.com/Gowrgie/CentralServerInformationManagement/blob/main/diagrams/BPMN-Access-Request.md):
 **the app talks to the central server, and the server notifies the door node.**
 **The app never connects to a door node.**
-The app adapts to Team 3's routes (issue #8). We only ask for what the app needs to meet the rubric.
+The app adapts to Team 3's routes (issue #39). We only ask for what the app needs to meet the rubric.
 
 ```
  App ──(1) POST /auth/login {identifier} ─────────────────▶ Central server (Team 3)
@@ -50,16 +50,17 @@ The app adapts to Team 3's routes (issue #8). We only ask for what the app needs
      ◀──────── final result: door opened / no permission / interlock blocked / no presence / ...
 ```
 
-What the app changes (Team 4, issue #8):
+What the app changed (Team 4, issue #39):
 
-| Today (recovered app) | After adapting |
+| Recovered app | Now (Team 3's API) |
 | :--- | :--- |
-| `POST /sessions` (ID + password) | `POST /auth/login` (`identifier`) |
-| `POST /access-requests` + `GET /access-requests/{id}` | `POST /access/mobile` (+ status route, see 3.2) |
-| `GET /presence` on the Raspberry Pi | Presence route agreed with Teams 2 and 3 (3.3) |
-| `DELETE /sessions` | `POST /auth/logout` if added (3.5); otherwise the app only discards the token |
-| Biometric challenge signed by the server | Local biometric check on the phone **before** `/auth/login`, as Team 3's guide expects ("the identifier of the user already verified on the phone") |
-| Spanish result codes | Contract vocabulary (already supported) |
+| `POST /sessions` (ID + password) | `POST /auth/login` (`identifier`) → `sessionToken` |
+| Biometric challenge signed by the server | Fingerprint check on the phone **before** `/auth/login` (BiometricPrompt), as Team 3's guide expects ("the identifier of the user already verified on the phone"). The phone remembers the last identifier. |
+| `GET /presence` on the Raspberry Pi, with Bearer token | `GET /presence?door=EXTERIOR\|INTERIOR` on the central server, no session |
+| `POST /access-requests` + `GET /access-requests/{id}` | `POST /access/mobile` `{sessionToken, door, requestId}` + `GET /access/mobile/{requestId}` |
+| `DELETE /sessions` | `POST /auth/logout` `{sessionToken}` |
+| `state` + `result` (`pending`, `busy`, `expired`…) | Only `result`: `authorized` means "waiting for the node"; any other value is final. After 30 s without a physical result the app shows "not confirmed" and lets the user check the same `requestId` again. |
+| Spanish result codes, `API_MODE` with one node per door | Contract vocabulary only; one URL (`API_URL_CENTRAL`) |
 
 ---
 
@@ -80,6 +81,8 @@ What the app changes (Team 4, issue #8):
 | 3.7 | Confirm which version is current: the integration guide (`.docx`, HTTP on port 8000, `/access/node`) or the repository (TLS on 8443, `/api/v1/...` for nodes). The mobile routes are the same in both. | The app must point to the right host, port and certificate. |
 
 ### Team 2 — Door nodes
+
+✅ **Answered 2026-12-06** (`Equipo2_Paquete.zip`, `EQUIPO4.md`; contract in `nodo-acceso/docs/CONTRATO_API.md` §4–5). 2.1–2.5 are done on the node and tested end to end with their simulated server. See [section 5](#5-agreements-log).
 
 > **The app never connects to the node.** The node does not need a mobile API (`[api_local]`, `ServidorApiMovil`): it only talks to Team 3's server. The app gets presence and results from that server.
 
@@ -112,7 +115,7 @@ Team 3 already has the server side ready. Your node must call these routes (TLS 
 | Contract v1 (wire) | Produced by | Mock-up (Team 1) | App (`AccessResult`) | Shown to the user |
 | :--- | :--- | :--- | :--- | :--- |
 | `authorized` | server | — | *(not final: keep polling)* | Opening the door… |
-| `door opened` | node | door opens | `AUTHORIZED` | Access granted |
+| `door opened` | node | door opens | `DOOR_OPENED` | Door opened, you may enter |
 | `no permission` | server | — | `NO_PERMISSION` | No permission for this door |
 | `not recognized` | server | — | `NOT_RECOGNIZED` | Could not identify you |
 | `system error` | server | — | `SYSTEM_ERROR` | System error, try again |
@@ -138,12 +141,17 @@ App names match the English glossary in [`glossary.md`](./glossary.md) (#20); wi
 | 2026-12-05 | Request status | `POST /access/mobile {sessionToken, door, requestId}` + `GET /access/mobile/{requestId}` → `{requestId, door, result}`; `authorized` first, then the physical outcome. `404` if unknown. | Team 3 |
 | 2026-12-05 | Presence per door | `GET /presence?door=EXTERIOR` → `{door, present}`, fed by the node (`POST /api/v1/nodes/{nodeId}/presence`), fails closed after 5 s. | Team 3 (Teams 1, 2 pending) |
 | 2026-12-05 | Errors and logout | `401` for missing or expired session on `/access/mobile`; `503` on database failure; `POST /auth/logout {sessionToken}`. Sessions last 8 h. | Team 3 |
+| 2026-12-06 | Node side of commands, ack and presence | Node long-polls `GET /api/v1/nodes/{nodeId}/commands?wait=20`, acks the physical outcome (seen at once in `GET /access/mobile/{requestId}`) and reports presence every 2 s and on change. It checks the PIR again when the order arrives (`no presence` if nobody is there). | Team 2 |
+| 2026-12-06 | One PIR for both doors | There is one PIR inside the airlock, so `EXTERIOR` and `INTERIOR` presence always have the same value. | Team 2 |
+| 2026-12-06 | Alarm | Reported as `interlock blocked` for now (Team 2 proposed a separate value to Team 3). The app text for `interlock blocked` mentions the alarm. | Team 2, Team 4 |
+| 2026-12-06 | Node off or busy | The status stays `authorized` while the node handles another attempt, or forever if it is off. Team 2 suggested stopping at ~30 s; the app waits 30 s and then shows "not confirmed" with "check status". | Team 2, Team 4 |
+| 2026-12-06 | Same identifiers | The node verifies identity locally and sends only the identifier, so identifiers must be the same in the Raspberry's local database and in Team 3's. | Team 2 |
 | — | Server IP and certificate | *pending* | Team 3 |
 
 Pending:
 
 - [x] Server notifies the node, server side (3.1)
-- [ ] Node implements commands, ack and presence (2.1, 2.2, 2.3)
+- [x] Node implements commands, ack and presence (2.1, 2.2, 2.3)
 - [x] Request status with physical outcome, server side (3.2)
 - [x] Presence per door, server side (3.3)
 - [ ] Presence in front of the exterior door (1.1)

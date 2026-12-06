@@ -1,27 +1,8 @@
 package com.controlacceso.appmovil.data
 
-import com.google.gson.annotations.SerializedName
+/** `POST /auth/login`: only the identifier; the phone already checked the fingerprint. */
+data class LoginRequest(val identifier: String)
 
-data class LoginRequest(
-    @SerializedName("identificador") val identifier: String,
-    @SerializedName("clave") val password: String,
-    @SerializedName("biometric_public_key") val biometricPublicKey: String? = null
-)
+data class LoginResponse(val sessionToken: String?)
 
-data class SessionResponse(
-    val token: String,
-    @SerializedName("expira") val expiresAt: String,
-    @SerializedName("biometric_credential_id") val biometricCredentialId: String? = null
-)
-
-data class ErrorResponse(
-    val error: String
-)
-
-data class BiometricChallengeRequest(
-    @SerializedName("credential_id") val credentialId: String
-)
-
-data class BiometricChallenge(val challenge: String)
-
-data class BiometricSessionRequest(val challenge: String, val signature: String)
+data class LogoutRequest(val sessionToken: String)

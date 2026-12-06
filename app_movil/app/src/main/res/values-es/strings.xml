@@ -1,6 +1,6 @@
 <resources>
     <!-- Permiso de red local (MainActivity) -->
-    <string name="local_network_title">Conectar con la Raspberry Pi</string>
+    <string name="local_network_title">Conectar con el sistema de acceso</string>
     <string name="local_network_description">Permite el acceso a la red local para iniciar sesión y solicitar acceso.</string>
     <string name="local_network_allow">Permitir acceso a la red local</string>
     <string name="local_network_open_settings">Abrir permisos en Ajustes</string>
@@ -12,32 +12,19 @@
     <!-- Pantalla de identificación -->
     <string name="identification_title">Identificación</string>
     <string name="identification_identifier_label">Identificador</string>
-    <string name="identification_password_label">Clave</string>
-    <string name="identification_enable_biometrics">Activar biometría en este teléfono</string>
-    <string name="identification_biometrics_unavailable">La biometría fuerte no está disponible en este teléfono.</string>
+    <string name="identification_biometrics_unavailable">Para ingresar, este teléfono necesita una huella o un bloqueo de pantalla (PIN, patrón o contraseña).</string>
     <string name="identification_verifying">Verificando…</string>
-    <string name="identification_login_password">Ingresar con ID y contraseña</string>
-    <string name="identification_login_biometrics">Ingresar con biometría</string>
+    <string name="identification_login">Verificar identidad e ingresar</string>
     <string name="biometric_prompt_title">Confirma tu identidad</string>
-    <string name="biometric_prompt_use_password">Usar contraseña</string>
 
     <!-- Mensajes de inicio de sesión -->
-    <string name="login_missing_fields">Escribe tu identificador y tu clave.</string>
-    <string name="login_invalid_credentials">Identificador o clave incorrectos.</string>
-    <string name="login_invalid_biometric_credential">La credencial biométrica no es válida. Reintenta o usa tu contraseña.</string>
     <string name="login_too_many_attempts">Demasiados intentos. Espera antes de volver a intentar.</string>
     <string name="login_too_many_attempts_seconds">Demasiados intentos. Espera %1$d segundos.</string>
-    <string name="login_auth_unavailable">El servicio de autenticación no está disponible.</string>
-    <string name="login_failed">No se pudo iniciar sesión.</string>
     <string name="login_connection_failed">No se pudo conectar con el sistema. Intenta otro método de acceso.</string>
-    <string name="login_biometric_cancelled">Ingreso biométrico cancelado.</string>
-    <string name="login_biometric_link_not_confirmed">El servidor no confirmó el vínculo biométrico. Puedes entrar con tu contraseña.</string>
-    <string name="error_host_not_found">No se encontró raspberrypi.local en la red.</string>
-    <string name="error_https_verification">No se pudo verificar la conexión HTTPS con la Raspberry Pi.</string>
-    <string name="error_raspberry_unreachable">No se pudo conectar con la Raspberry Pi.</string>
-    <string name="error_phone_key">No se pudo usar la clave del teléfono. Ingresa con tu contraseña para volver a activar la biometría.</string>
-    <string name="error_phone_biometrics">El teléfono no pudo usar la biometría. Puedes ingresar con tu contraseña.</string>
-    <string name="error_biometric_login_incomplete">No se pudo completar el inicio biométrico. Puedes ingresar con tu contraseña.</string>
+    <string name="login_biometric_cancelled">Verificación de identidad cancelada.</string>
+    <string name="login_missing_identifier">Escribe tu identificador.</string>
+    <string name="login_identifier_not_recognized">El sistema no reconoce este identificador o la cuenta está inactiva.</string>
+    <string name="error_phone_biometrics">El teléfono no pudo verificar tu identidad.</string>
 
     <!-- Pantalla de solicitud y presencia PIR -->
     <string name="request_title">Solicitud de acceso</string>
@@ -46,8 +33,6 @@
     <string name="request_button">Solicitar acceso</string>
     <string name="request_select_door">Elige la puerta</string>
     <string name="presence_waiting_retry">Esperando para volver a consultar el sensor.</string>
-    <string name="presence_sensor_not_ready">El sensor de presencia todavía no está disponible.</string>
-    <string name="presence_query_failed">No se pudo consultar el sensor de presencia.</string>
     <string name="presence_sensor_unavailable_exterior">El sensor de la puerta exterior no está disponible.</string>
     <string name="presence_sensor_unavailable_interior">El sensor de la puerta interior no está disponible.</string>
 
@@ -55,17 +40,14 @@
     <string name="request_sending">Enviando solicitud…</string>
     <string name="request_processing">Procesando…</string>
     <string name="request_checking">Consultando…</string>
-    <string name="request_controller_busy">El controlador está ocupado. Tu solicitud sigue en cola.</string>
-    <string name="request_controller_unavailable">El controlador no está disponible. Intenta otro método de acceso.</string>
+    <string name="request_opening_door">Acceso autorizado. Esperando a que abra la puerta…</string>
+    <string name="request_controller_unavailable">El servidor central no está disponible. Intenta otro método de acceso.</string>
     <string name="request_not_accepted">El sistema no aceptó la solicitud: %1$s</string>
-    <string name="request_rejected">La Raspberry Pi rechazó la solicitud. Comprueba la presencia y tu sesión.</string>
     <string name="request_too_many">Demasiadas solicitudes. Espera antes de intentar de nuevo.</string>
     <string name="request_too_many_seconds">Demasiadas solicitudes. Espera %1$d segundos.</string>
-    <string name="request_submission_unconfirmed">No se pudo confirmar el envío de la solicitud.</string>
-    <string name="request_status_forbidden">Esta sesión no puede consultar la solicitud.</string>
+    <string name="request_status_unknown">El sistema no tiene registro de esta solicitud.</string>
     <string name="request_status_waiting_retry">Esperando para volver a consultar el estado.</string>
-    <string name="request_result_unconfirmed">Aún no se pudo confirmar el resultado. Consulta el estado de la misma solicitud.</string>
-    <string name="request_expired_retry">La solicitud expiró sin respuesta. Puedes intentarlo de nuevo.</string>
+    <string name="request_result_unconfirmed">La puerta aún no confirma la apertura. Consulta el estado de la misma solicitud.</string>
     <string name="session_expired">La sesión venció. Vuelve a iniciar sesión.</string>
 
     <!-- Pantalla de resultado -->
@@ -74,11 +56,11 @@
     <string name="result_back_to_start">Volver al inicio</string>
 
     <!-- Resultados de acceso (AccessResult) -->
-    <string name="result_authorized">Acceso autorizado. Puedes pasar.</string>
+    <string name="result_door_opened">Puerta abierta. Puedes pasar.</string>
     <string name="result_no_permission">No tienes permiso para esta puerta.</string>
     <string name="result_not_recognized">El sistema no pudo identificarte.</string>
     <string name="result_system_error">El sistema no pudo procesar la solicitud. Intenta de nuevo u otro método de acceso.</string>
-    <string name="result_interlock_blocked">La otra puerta de la antecámara está abierta. Espera a que se cierre e intenta de nuevo.</string>
+    <string name="result_interlock_blocked">La otra puerta de la antecámara está abierta o la antecámara está en alarma. Espera e intenta de nuevo.</string>
     <string name="result_no_presence">El sensor ya no detecta a nadie frente a la puerta. Acércate e intenta de nuevo.</string>
     <string name="result_opening_failed">Tenías permiso, pero la puerta no pudo abrirse. Avisa al responsable del laboratorio.</string>
 </resources>

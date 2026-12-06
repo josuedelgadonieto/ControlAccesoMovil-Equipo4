@@ -1,5 +1,7 @@
 # Android Application Class Design
 
+> **Historical.** This document describes the original single-Raspberry app recovered from `Gowrgie/ControlAccesoLocal` (C1). The app no longer uses these routes: it follows Team 3's central server since #39. See [`integration_proposal.md`](./integration_proposal.md).
+
 The app identifies the user, checks PIR presence, sends an access request, and displays the result from the Raspberry Pi. The Raspberry Pi verifies credentials and sessions, checks presence when it receives a new request, validates user permissions, and controls the door. Android uses the presence status to enable the **Request access** button and displays the server’s decision.
 
 ## Layers and Responsibilities

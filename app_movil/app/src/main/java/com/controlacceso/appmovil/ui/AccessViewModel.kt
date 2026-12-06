@@ -7,7 +7,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.controlacceso.appmovil.R
 import com.controlacceso.appmovil.domain.PresenceState
-import com.controlacceso.appmovil.domain.RequestStatus
 import com.controlacceso.appmovil.domain.AccessDoor
 import com.controlacceso.appmovil.domain.AccessRepository
 import com.controlacceso.appmovil.domain.AccessResult
@@ -49,9 +48,6 @@ data class AccessUiState(
     val canRequestAccess: Boolean
         get() = screen == AccessScreen.REQUEST && !isProcessing &&
             presence?.let { it.door == selectedDoor && it.allowsAccessRequest() } == true
-
-    val isRequestExpired: Boolean
-        get() = request?.status == RequestStatus.EXPIRED
 }
 
 /**
@@ -62,7 +58,7 @@ class AccessViewModel(
     private val repository: AccessRepository,
     private val presencePollIntervalMs: Long = 1_000L,
     private val statusPollIntervalMs: Long = 1_000L,
-    private val requestTimeoutMs: Long = 20_000L,
+    private val requestTimeoutMs: Long = 30_000L,
     private val generateRequestId: () -> UUID = UUID::randomUUID
 ) : ViewModel() {
 
@@ -74,39 +70,25 @@ class AccessViewModel(
 
     // ---------- Identification ----------
 
-    fun logIn(identifier: String, password: String, biometricPublicKey: String? = null) {
+    /**
+     * [verifyUser] is provided by the UI: it shows BiometricPrompt and returns true when the
+     * fingerprint matches, false if the user cancels. Only then the identifier goes to the
+     * server, which trusts users already verified on the phone (Team 3). Biometrics never
+     * leave the phone.
+     */
+    fun logIn(identifier: String, verifyUser: suspend () -> Boolean) {
         if (_uiState.value.isProcessing) return
-        if (identifier.isBlank() || password.isBlank()) {
-            _uiState.update { it.copy(message = UiText.of(R.string.login_missing_fields)) }
+        if (identifier.isBlank()) {
+            _uiState.update { it.copy(message = UiText.of(R.string.login_missing_identifier)) }
             return
         }
         _uiState.update { it.copy(isProcessing = true, message = null) }
         viewModelScope.launch {
-            handleLogInResult(
-                repository.logIn(identifier.trim(), password, biometricPublicKey)
-            )
-        }
-    }
-
-    /**
-     * [signChallenge] is provided by the UI: it shows BiometricPrompt and signs the challenge with the
-     * Android Keystore key. Returns null if the user cancels. Biometrics never leave the phone.
-     */
-    fun logInBiometrically(credentialId: String, signChallenge: suspend (String) -> String?) {
-        if (_uiState.value.isProcessing) return
-        _uiState.update { it.copy(isProcessing = true, message = null) }
-        viewModelScope.launch {
-            when (val challenge = repository.requestBiometricChallenge(credentialId)) {
-                is OperationResult.Success -> {
-                    val signature = signChallenge(challenge.data)
-                    if (signature == null) {
-                        _uiState.update { it.copy(isProcessing = false, message = UiText.of(R.string.login_biometric_cancelled)) }
-                    } else {
-                        handleLogInResult(repository.logInBiometrically(challenge.data, signature))
-                    }
-                }
-                else -> handleLogInResult(challenge.withoutData())
+            if (!verifyUser()) {
+                _uiState.update { it.copy(isProcessing = false, message = UiText.of(R.string.login_biometric_cancelled)) }
+                return@launch
             }
+            handleLogInResult(repository.logIn(identifier.trim()))
         }
     }
 
@@ -124,7 +106,7 @@ class AccessViewModel(
             }
             is OperationResult.InvalidSession,
             is OperationResult.ControlledRejection ->
-                _uiState.update { it.copy(isProcessing = false, message = UiText.of(R.string.login_invalid_credentials)) }
+                _uiState.update { it.copy(isProcessing = false, message = UiText.of(R.string.login_identifier_not_recognized)) }
             is OperationResult.RateLimited ->
                 _uiState.update {
                     it.copy(isProcessing = false, message = UiText.of(R.string.login_too_many_attempts_seconds, result.retryAfterSeconds))
@@ -150,10 +132,10 @@ class AccessViewModel(
         presenceJob = viewModelScope.launch {
             while (true) {
                 val current = _uiState.value
-                val session = current.session ?: return@launch
+                if (current.session == null) return@launch
                 val door = current.selectedDoor
                 var waitMs = presencePollIntervalMs
-                when (val r = repository.getPresence(session, door)) {
+                when (val r = repository.getPresence(door)) {
                     is OperationResult.Success ->
                         _uiState.update { if (it.selectedDoor == door) it.copy(presence = r.data, message = null) else it }
                     is OperationResult.InvalidSession -> {
@@ -199,7 +181,12 @@ class AccessViewModel(
             when (val submission = repository.sendRequest(session, request.id, request.door)) {
                 is OperationResult.Success -> {
                     _uiState.update { it.copy(request = submission.data) }
-                    if (submission.data.isFinished()) finish(submission.data) else followRequest(session, submission.data)
+                    if (submission.data.isFinished()) {
+                        finish(submission.data)
+                    } else {
+                        _uiState.update { it.copy(message = UiText.of(R.string.request_opening_door)) }
+                        followRequest(submission.data)
+                    }
                 }
                 is OperationResult.InvalidSession -> sessionExpired()
                 is OperationResult.RateLimited ->
@@ -216,19 +203,24 @@ class AccessViewModel(
     /** Checks the SAME request again (same UUID) after a technical failure or a timeout. */
     fun retryRequestStatus() {
         val current = _uiState.value
-        val session = current.session ?: return
+        if (current.session == null) return
         val request = current.request ?: return
         if (!current.canRetryStatus || current.isProcessing) return
         _uiState.update { it.copy(isProcessing = true, canRetryStatus = false, message = UiText.of(R.string.request_checking)) }
-        requestJob = viewModelScope.launch { followRequest(session, request) }
+        requestJob = viewModelScope.launch { followRequest(request) }
     }
 
-    private suspend fun followRequest(session: MobileSession, request: AccessRequest) {
+    /**
+     * Polls the request until the door node reports the physical result. After "authorized"
+     * the server waits for the node's ack; if it never comes (node offline), the timeout lets
+     * the user check the same request again.
+     */
+    private suspend fun followRequest(request: AccessRequest) {
         var done = false
         withTimeoutOrNull(requestTimeoutMs) {
             while (true) {
                 var waitMs = statusPollIntervalMs
-                when (val r = repository.getRequestStatus(session, request.id, request.door)) {
+                when (val r = repository.getRequestStatus(request.id, request.door)) {
                     is OperationResult.Success -> {
                         _uiState.update { it.copy(request = r.data) }
                         if (r.data.isFinished()) {
@@ -236,15 +228,7 @@ class AccessViewModel(
                             done = true
                             return@withTimeoutOrNull
                         }
-                        _uiState.update {
-                            it.copy(
-                                message = if (r.data.status == RequestStatus.BUSY) {
-                                    UiText.of(R.string.request_controller_busy)
-                                } else {
-                                    UiText.of(R.string.request_processing)
-                                }
-                            )
-                        }
+                        _uiState.update { it.copy(message = UiText.of(R.string.request_opening_door)) }
                     }
                     is OperationResult.InvalidSession -> {
                         sessionExpired()
@@ -256,7 +240,7 @@ class AccessViewModel(
                         _uiState.update { it.copy(message = UiText.of(R.string.request_status_waiting_retry)) }
                     }
                     is OperationResult.ControlledRejection -> {
-                        technicalFailure(UiText.of(R.string.request_status_forbidden), retry = false)
+                        technicalFailure(UiText.of(R.string.request_status_unknown), retry = false)
                         done = true
                         return@withTimeoutOrNull
                     }
@@ -279,17 +263,9 @@ class AccessViewModel(
             it.copy(
                 isProcessing = false,
                 request = request,
-                // "complete" without a known decision is a technical failure, never a rejection.
-                finalResult = if (request.status == RequestStatus.COMPLETED) {
-                    request.result ?: AccessResult.SYSTEM_ERROR
-                } else {
-                    null
-                },
-                message = if (request.status == RequestStatus.EXPIRED) {
-                    UiText.of(R.string.request_expired_retry)
-                } else {
-                    null
-                },
+                // Completed without a known result is a technical failure, never a rejection.
+                finalResult = request.result ?: AccessResult.SYSTEM_ERROR,
+                message = null,
                 canRetryStatus = false
             )
         }
@@ -341,15 +317,6 @@ class AccessViewModel(
             initializer { AccessViewModel(repository) }
         }
     }
-}
-
-/** Converts a non-success result to another type to reuse the same error handling. */
-private fun OperationResult<*>.withoutData(): OperationResult<Nothing> = when (this) {
-    is OperationResult.Success -> error("withoutData() only applies to non-success results")
-    is OperationResult.InvalidSession -> this
-    is OperationResult.ControlledRejection -> this
-    is OperationResult.RateLimited -> this
-    is OperationResult.TechnicalFailure -> this
 }
 
 /** Message shown when the PIR sensor of [this] door cannot be read. */

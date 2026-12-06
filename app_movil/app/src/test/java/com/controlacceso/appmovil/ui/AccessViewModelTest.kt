@@ -28,14 +28,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-private val SESSION = MobileSession(token = "token-prueba", expiresAtIso = "2026-12-07T12:00:00Z")
+private val SESSION = MobileSession(token = "token-prueba")
 private val FIXED_ID: UUID = UUID.fromString("7f1c2a4e-0b7d-4c5e-9f00-000000000001")
 
 /** In-memory repository: each system response can be set without network or Raspberry Pi. */
 private class FakeRepository : AccessRepository {
     var clock: () -> Long = { 0L }
     var sessionResponse: OperationResult<MobileSession> = OperationResult.Success(SESSION)
-    var challengeResponse: OperationResult<String> = OperationResult.Success("reto-123")
     var presence: (AccessDoor) -> OperationResult<PresenceState> =
         { OperationResult.Success(PresenceState.Active(it)) }
     var sendResponse: (UUID, AccessDoor) -> OperationResult<AccessRequest> =
@@ -43,35 +42,28 @@ private class FakeRepository : AccessRepository {
     val statusResponses = ArrayDeque<OperationResult<AccessRequest>>()
 
     var sessionCalls = 0
-    var receivedSignature: String? = null
+    val identifiers = mutableListOf<String>()
     val presenceDoors = mutableListOf<AccessDoor>()
     val sent = mutableListOf<Pair<UUID, AccessDoor>>()
     val queried = mutableListOf<Pair<UUID, AccessDoor>>()
     val statusQueryTimes = mutableListOf<Long>()
     var closedSessions = 0
 
-    override suspend fun logIn(identifier: String, password: String, biometricPublicKey: String?) =
-        sessionResponse.also { sessionCalls++ }
-
-    override suspend fun requestBiometricChallenge(credentialId: String) = challengeResponse
-
-    override suspend fun logInBiometrically(challenge: String, signature: String): OperationResult<MobileSession> {
-        receivedSignature = signature
-        return sessionResponse
-    }
+    override suspend fun logIn(identifier: String) =
+        sessionResponse.also { sessionCalls++; identifiers += identifier }
 
     override suspend fun logOut(session: MobileSession): OperationResult<Unit> {
         closedSessions++
         return OperationResult.Success(Unit)
     }
 
-    override suspend fun getPresence(session: MobileSession, door: AccessDoor) =
+    override suspend fun getPresence(door: AccessDoor) =
         presence(door).also { presenceDoors += door }
 
     override suspend fun sendRequest(session: MobileSession, requestId: UUID, door: AccessDoor) =
         sendResponse(requestId, door).also { sent += requestId to door }
 
-    override suspend fun getRequestStatus(session: MobileSession, requestId: UUID, door: AccessDoor):
+    override suspend fun getRequestStatus(requestId: UUID, door: AccessDoor):
         OperationResult<AccessRequest> {
         queried += requestId to door
         statusQueryTimes += clock()
@@ -119,7 +111,7 @@ class AccessViewModelTest {
     private fun TestScope.enterWithPresence(door: AccessDoor = AccessDoor.EXTERIOR) {
         repository.clock = { testScheduler.currentTime }
         vm.selectDoor(door)
-        vm.logIn("1112", "112233")
+        vm.logIn("1112") { true }
         runCurrent()
     }
 
@@ -140,54 +132,59 @@ class AccessViewModelTest {
     }
 
     @Test
-    fun `empty input does not call the server`() = vmTest {
-        vm.logIn("  ", "")
+    fun `empty identifier does not call the server nor ask for the fingerprint`() = vmTest {
+        var fingerprintAsked = false
+        vm.logIn("  ") { fingerprintAsked = true; true }
+        runCurrent()
+
+        assertFalse(fingerprintAsked)
+        assertEquals(0, repository.sessionCalls)
+        assertEquals(AccessScreen.IDENTIFICATION, vm.uiState.value.screen)
+        assertEquals(UiText.of(R.string.login_missing_identifier), vm.uiState.value.message)
+    }
+
+    @Test
+    fun `the fingerprint is checked before sending only the identifier`() = vmTest {
+        var callsWhenAsked = -1
+        vm.logIn(" 1112 ") { callsWhenAsked = repository.sessionCalls; true }
+        runCurrent()
+
+        assertEquals("the server must not be called before the fingerprint", 0, callsWhenAsked)
+        assertEquals(listOf("1112"), repository.identifiers)
+        assertEquals(AccessScreen.REQUEST, vm.uiState.value.screen)
+    }
+
+    @Test
+    fun `cancelled fingerprint does not log in`() = vmTest {
+        vm.logIn("1112") { false }
         runCurrent()
 
         assertEquals(0, repository.sessionCalls)
         assertEquals(AccessScreen.IDENTIFICATION, vm.uiState.value.screen)
-        assertEquals(UiText.of(R.string.login_missing_fields), vm.uiState.value.message)
+        assertFalse(vm.uiState.value.isProcessing)
+        assertEquals(UiText.of(R.string.login_biometric_cancelled), vm.uiState.value.message)
     }
 
     @Test
-    fun `wrong password stays on identification`() = vmTest {
-        repository.sessionResponse = OperationResult.ControlledRejection(401, "credenciales")
-        vm.logIn("1112", "000000")
+    fun `unknown or inactive identifier stays on identification`() = vmTest {
+        repository.sessionResponse = OperationResult.InvalidSession("Unknown user.")
+        vm.logIn("9999") { true }
         runCurrent()
 
         val status = vm.uiState.value
         assertEquals(AccessScreen.IDENTIFICATION, status.screen)
         assertNull(status.session)
         assertFalse(status.isProcessing)
-        assertEquals(UiText.of(R.string.login_invalid_credentials), status.message)
+        assertEquals(UiText.of(R.string.login_identifier_not_recognized), status.message)
     }
 
     @Test
-    fun `network failure on log in is not confused with a wrong password`() = vmTest {
+    fun `network failure on log in is not confused with an unknown identifier`() = vmTest {
         repository.sessionResponse = OperationResult.TechnicalFailure("timeout", retryable = true)
-        vm.logIn("1112", "112233")
+        vm.logIn("1112") { true }
         runCurrent()
 
         assertEquals(UiText.of(R.string.login_connection_failed), vm.uiState.value.message)
-    }
-
-    @Test
-    fun `biometrics signs the challenge and logs in`() = vmTest {
-        vm.logInBiometrically("cred-1") { challenge -> "firma-de-$challenge" }
-        runCurrent()
-
-        assertEquals("firma-de-reto-123", repository.receivedSignature)
-        assertEquals(AccessScreen.REQUEST, vm.uiState.value.screen)
-    }
-
-    @Test
-    fun `cancelled biometrics does not log in`() = vmTest {
-        vm.logInBiometrically("cred-1") { null }
-        runCurrent()
-
-        assertNull(repository.receivedSignature)
-        assertEquals(AccessScreen.IDENTIFICATION, vm.uiState.value.screen)
-        assertEquals(UiText.of(R.string.login_biometric_cancelled), vm.uiState.value.message)
     }
 
     // ---------- Presence and door ----------
@@ -209,7 +206,7 @@ class AccessViewModelTest {
         enterWithPresence(AccessDoor.EXTERIOR)
 
         vm.selectDoor(AccessDoor.INTERIOR)
-        assertNull("La presencia de la puerta anterior no debe habilitar la nueva", vm.uiState.value.presence)
+        assertNull("Presence of the previous door must not enable the new one", vm.uiState.value.presence)
         assertFalse(vm.uiState.value.canRequestAccess)
 
         runCurrent()
@@ -249,21 +246,23 @@ class AccessViewModelTest {
     // ---------- Request and result ----------
 
     @Test
-    fun `authorized flow uses the same UUID and door when sending and polling`() = vmTest {
+    fun `authorized waits for the node and uses the same UUID and door when polling`() = vmTest {
         repository.statusResponses.addLast(
-            OperationResult.Success(AccessRequest(FIXED_ID, AccessDoor.INTERIOR, RequestStatus.BUSY))
+            OperationResult.Success(AccessRequest(FIXED_ID, AccessDoor.INTERIOR, RequestStatus.PENDING))
         )
-        repository.statusResponses.addLast(complete(AccessResult.AUTHORIZED, AccessDoor.INTERIOR))
+        repository.statusResponses.addLast(complete(AccessResult.DOOR_OPENED, AccessDoor.INTERIOR))
         enterWithPresence(AccessDoor.INTERIOR)
 
         vm.requestAccess()
         runCurrent()
         assertEquals(AccessScreen.RESULT, vm.uiState.value.screen)
-        assertEquals(UiText.of(R.string.request_controller_busy), vm.uiState.value.message)
+        // "authorized" is not final: the app waits for the node to open the door.
+        assertEquals(UiText.of(R.string.request_opening_door), vm.uiState.value.message)
+        assertTrue(vm.uiState.value.isProcessing)
 
         advance(1_000)
         val status = vm.uiState.value
-        assertEquals(AccessResult.AUTHORIZED, status.finalResult)
+        assertEquals(AccessResult.DOOR_OPENED, status.finalResult)
         assertFalse(status.isProcessing)
         assertEquals(listOf(FIXED_ID to AccessDoor.INTERIOR), repository.sent)
         assertTrue(repository.queried.all { it == FIXED_ID to AccessDoor.INTERIOR })
@@ -271,7 +270,7 @@ class AccessViewModelTest {
 
     @Test
     fun `requesting access stops presence polling`() = vmTest {
-        repository.statusResponses.addLast(complete(AccessResult.AUTHORIZED))
+        repository.statusResponses.addLast(complete(AccessResult.DOOR_OPENED))
         enterWithPresence()
         vm.requestAccess()
         runCurrent()
@@ -337,12 +336,12 @@ class AccessViewModelTest {
         assertEquals(UiText.of(R.string.request_controller_unavailable), status.message)
         assertTrue(status.canRetryStatus)
 
-        repository.statusResponses.addLast(complete(AccessResult.AUTHORIZED))
+        repository.statusResponses.addLast(complete(AccessResult.DOOR_OPENED))
         vm.retryRequestStatus()
         runCurrent()
 
         status = vm.uiState.value
-        assertEquals(AccessResult.AUTHORIZED, status.finalResult)
+        assertEquals(AccessResult.DOOR_OPENED, status.finalResult)
         assertEquals(1, repository.sent.size)
         assertEquals(FIXED_ID, repository.queried.single().first)
     }
@@ -350,7 +349,7 @@ class AccessViewModelTest {
     @Test
     fun `honors Retry-After while checking status`() = vmTest {
         repository.statusResponses.addLast(OperationResult.RateLimited(retryAfterSeconds = 3))
-        repository.statusResponses.addLast(complete(AccessResult.AUTHORIZED))
+        repository.statusResponses.addLast(complete(AccessResult.DOOR_OPENED))
         enterWithPresence()
         vm.requestAccess()
         runCurrent()
@@ -360,7 +359,7 @@ class AccessViewModelTest {
         advance(1_000)
         assertEquals(2, repository.queried.size)
         assertEquals(3_000L, repository.statusQueryTimes[1] - repository.statusQueryTimes[0])
-        assertEquals(AccessResult.AUTHORIZED, vm.uiState.value.finalResult)
+        assertEquals(AccessResult.DOOR_OPENED, vm.uiState.value.finalResult)
     }
 
     @Test
@@ -382,40 +381,40 @@ class AccessViewModelTest {
         vm.requestAccess()
         runCurrent()
 
-        advance(20_000)
+        advance(30_000)
         val status = vm.uiState.value
         assertEquals(AccessResult.SYSTEM_ERROR, status.finalResult)
         assertTrue(status.canRetryStatus)
         assertFalse(status.isProcessing)
 
-        repository.statusResponses.addLast(complete(AccessResult.AUTHORIZED))
+        repository.statusResponses.addLast(complete(AccessResult.DOOR_OPENED))
         vm.retryRequestStatus()
         runCurrent()
-        assertEquals(AccessResult.AUTHORIZED, vm.uiState.value.finalResult)
+        assertEquals(AccessResult.DOOR_OPENED, vm.uiState.value.finalResult)
         assertEquals(1, repository.sent.size)
         assertTrue(repository.queried.all { it.first == FIXED_ID })
     }
 
     @Test
-    fun `expired request is reported without a decision`() = vmTest {
-        repository.statusResponses.addLast(
-            OperationResult.Success(AccessRequest(FIXED_ID, AccessDoor.EXTERIOR, RequestStatus.EXPIRED))
-        )
+    fun `a rejection when sending is final without polling`() = vmTest {
+        repository.sendResponse = { id, door ->
+            OperationResult.Success(AccessRequest(id, door, RequestStatus.COMPLETED, AccessResult.NO_PERMISSION))
+        }
         enterWithPresence()
         vm.requestAccess()
         runCurrent()
 
         val status = vm.uiState.value
-        assertTrue(status.isRequestExpired)
-        assertNull(status.finalResult)
+        assertEquals(AccessResult.NO_PERMISSION, status.finalResult)
         assertFalse(status.isProcessing)
+        assertTrue(repository.queried.isEmpty())
     }
 
-    // ---------- Retorno a estado estable ----------
+    // ---------- Return to idle ----------
 
     @Test
     fun `returning to idle clears state and logs out on the server`() = vmTest {
-        repository.statusResponses.addLast(complete(AccessResult.AUTHORIZED))
+        repository.statusResponses.addLast(complete(AccessResult.DOOR_OPENED))
         enterWithPresence(AccessDoor.INTERIOR)
         vm.requestAccess()
         runCurrent()
@@ -427,6 +426,6 @@ class AccessViewModelTest {
 
         val pirQueries = repository.presenceDoors.size
         advance(5_000)
-        assertEquals("Tras volver a espera no debe quedar ningún sondeo activo", pirQueries, repository.presenceDoors.size)
+        assertEquals("After returning to idle no polling must remain", pirQueries, repository.presenceDoors.size)
     }
 }

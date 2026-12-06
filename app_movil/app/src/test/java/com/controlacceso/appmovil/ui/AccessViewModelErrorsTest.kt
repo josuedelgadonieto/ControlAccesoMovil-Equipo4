@@ -29,7 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-private val STUB_SESSION = MobileSession(token = "token-stub", expiresAtIso = "2026-12-07T12:00:00Z")
+private val STUB_SESSION = MobileSession(token = "token-stub")
 private val ID_STUB: UUID = UUID.fromString("5d0a9c1e-3b2f-4a6d-8e00-000000000005")
 
 private val SESSION_EXPIRED_MESSAGE = UiText.of(R.string.session_expired)
@@ -38,34 +38,24 @@ private val CONTROLLER_MESSAGE = UiText.of(R.string.request_controller_unavailab
 /** Test double of [AccessRepository]: each system response is set from the test. */
 private class StubAccessRepository : AccessRepository {
     var sessionResponse: OperationResult<MobileSession> = OperationResult.Success(STUB_SESSION)
-    var challengeResponse: OperationResult<String> = OperationResult.Success("reto-stub")
     var presence: (AccessDoor) -> OperationResult<PresenceState> =
         { OperationResult.Success(PresenceState.Active(it)) }
     var sendResponse: OperationResult<AccessRequest>? = null
     val statusResponses = ArrayDeque<OperationResult<AccessRequest>>()
 
-    var signedChallenge = false
     val presenceDoors = mutableListOf<AccessDoor>()
     val sent = mutableListOf<UUID>()
     val queried = mutableListOf<UUID>()
     var closedSessions = 0
 
-    override suspend fun logIn(identifier: String, password: String, biometricPublicKey: String?) =
-        sessionResponse
-
-    override suspend fun requestBiometricChallenge(credentialId: String) = challengeResponse
-
-    override suspend fun logInBiometrically(challenge: String, signature: String): OperationResult<MobileSession> {
-        signedChallenge = true
-        return sessionResponse
-    }
+    override suspend fun logIn(identifier: String) = sessionResponse
 
     override suspend fun logOut(session: MobileSession): OperationResult<Unit> {
         closedSessions++
         return OperationResult.Success(Unit)
     }
 
-    override suspend fun getPresence(session: MobileSession, door: AccessDoor) =
+    override suspend fun getPresence(door: AccessDoor) =
         presence(door).also { presenceDoors += door }
 
     override suspend fun sendRequest(session: MobileSession, requestId: UUID, door: AccessDoor):
@@ -74,7 +64,7 @@ private class StubAccessRepository : AccessRepository {
         return sendResponse ?: OperationResult.Success(AccessRequest(requestId, door))
     }
 
-    override suspend fun getRequestStatus(session: MobileSession, requestId: UUID, door: AccessDoor):
+    override suspend fun getRequestStatus(requestId: UUID, door: AccessDoor):
         OperationResult<AccessRequest> {
         queried += requestId
         return statusResponses.removeFirstOrNull()
@@ -84,7 +74,7 @@ private class StubAccessRepository : AccessRepository {
 
 /**
  * Complements AccessViewModelTest (#1) with the cases of #5: presence gating on each
- * door, switching doors and controlled handling of IOException, 401, 403, 429 and 503,
+ * door, switching doors and controlled handling of IOException, 400, 401, 404, 429 and 503,
  * always returning to a stable state.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -122,7 +112,7 @@ class AccessViewModelErrorsTest {
 
     private fun TestScope.enter(door: AccessDoor = AccessDoor.EXTERIOR) {
         vm.selectDoor(door)
-        vm.logIn("1112", "112233")
+        vm.logIn("1112") { true }
         runCurrent()
     }
 
@@ -244,7 +234,7 @@ class AccessViewModelErrorsTest {
     @Test
     fun `rate limit on log in reports the wait`() = vmTest {
         repository.sessionResponse = OperationResult.RateLimited(retryAfterSeconds = 30)
-        vm.logIn("1112", "112233")
+        vm.logIn("1112") { true }
         runCurrent()
 
         assertEquals(AccessScreen.IDENTIFICATION, vm.uiState.value.screen)
@@ -253,16 +243,14 @@ class AccessViewModelErrorsTest {
     }
 
     @Test
-    fun `network failure requesting the biometric challenge neither signs nor logs in`() = vmTest {
-        repository.challengeResponse = OperationResult.TechnicalFailure("IOException")
-        var signatureRequested = false
-        vm.logInBiometrically("cred-1") { signatureRequested = true; "firma" }
+    fun `an error checking the fingerprint does not log in`() = vmTest {
+        // The screen turns a BiometricPrompt error into false and shows its own message.
+        vm.logIn("1112") { false }
         runCurrent()
 
-        assertFalse(signatureRequested)
-        assertFalse(repository.signedChallenge)
         assertEquals(AccessScreen.IDENTIFICATION, vm.uiState.value.screen)
-        assertEquals(UiText.of(R.string.login_connection_failed), vm.uiState.value.message)
+        assertNull(vm.uiState.value.session)
+        assertFalse(vm.uiState.value.isProcessing)
     }
 
     // ---------- Sending the request (C4, C5) ----------
@@ -277,13 +265,13 @@ class AccessViewModelErrorsTest {
     }
 
     @Test
-    fun `403 when sending is a controlled failure without retry`() = vmTest {
-        repository.sendResponse = OperationResult.ControlledRejection(403, "sin presencia")
+    fun `400 when sending is a controlled failure without retry`() = vmTest {
+        repository.sendResponse = OperationResult.ControlledRejection(400, "requestId already used")
         enterAndRequest()
 
         val status = vm.uiState.value
         assertEquals(AccessResult.SYSTEM_ERROR, status.finalResult)
-        assertEquals(UiText.of(R.string.request_not_accepted, "sin presencia"), status.message)
+        assertEquals(UiText.of(R.string.request_not_accepted, "requestId already used"), status.message)
         assertFalse(status.canRetryStatus)
         assertFalse(status.isProcessing)
     }
@@ -338,13 +326,13 @@ class AccessViewModelErrorsTest {
     }
 
     @Test
-    fun `403 while checking status is a controlled failure without retry`() = vmTest {
-        repository.statusResponses.addLast(OperationResult.ControlledRejection(403, "otra sesión"))
+    fun `unknown requestId while checking status is a controlled failure without retry`() = vmTest {
+        repository.statusResponses.addLast(OperationResult.ControlledRejection(404, "requestId desconocido."))
         enterAndRequest()
 
         val status = vm.uiState.value
         assertEquals(AccessResult.SYSTEM_ERROR, status.finalResult)
-        assertEquals(UiText.of(R.string.request_status_forbidden), status.message)
+        assertEquals(UiText.of(R.string.request_status_unknown), status.message)
         assertFalse(status.canRetryStatus)
     }
 
@@ -352,11 +340,11 @@ class AccessViewModelErrorsTest {
     fun `a final decision does not allow retrying`() = vmTest {
         repository.statusResponses.addLast(
             OperationResult.Success(
-                AccessRequest(ID_STUB, AccessDoor.EXTERIOR, RequestStatus.COMPLETED, AccessResult.AUTHORIZED)
+                AccessRequest(ID_STUB, AccessDoor.EXTERIOR, RequestStatus.COMPLETED, AccessResult.DOOR_OPENED)
             )
         )
         enterAndRequest()
-        assertEquals(AccessResult.AUTHORIZED, vm.uiState.value.finalResult)
+        assertEquals(AccessResult.DOOR_OPENED, vm.uiState.value.finalResult)
 
         vm.retryRequestStatus()
         runCurrent()
@@ -364,20 +352,19 @@ class AccessViewModelErrorsTest {
     }
 
     @Test
-    fun `expired request says it can be tried again`() = vmTest {
-        repository.statusResponses.addLast(
-            OperationResult.Success(AccessRequest(ID_STUB, AccessDoor.INTERIOR, RequestStatus.EXPIRED))
-        )
+    fun `a node that never reports ends in a timeout that can be checked again`() = vmTest {
+        // Team 3 keeps "authorized" until the node acks; an offline node never does.
         enterAndRequest(AccessDoor.INTERIOR)
+        advance(30_000)
 
         val status = vm.uiState.value
-        assertTrue(status.isRequestExpired)
-        assertNull(status.finalResult)
-        assertEquals(UiText.of(R.string.request_expired_retry), status.message)
-        assertFalse(status.canRetryStatus)
+        assertEquals(AccessResult.SYSTEM_ERROR, status.finalResult)
+        assertEquals(UiText.of(R.string.request_result_unconfirmed), status.message)
+        assertTrue(status.canRetryStatus)
+        assertFalse(status.isProcessing)
     }
 
-    // ---------- Retorno a estado estable (C5) ----------
+    // ---------- Return to idle (C5) ----------
 
     @Test
     fun `after a technical failure returning to idle clears state and logs out`() = vmTest {

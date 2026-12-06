@@ -166,3 +166,21 @@ Types added by #28 after this glossary was written, and a few names adjusted whi
 | `firmarReto` (ViewModel parameter) | `signChallenge` | |
 | `estado` (fields and locals other than the ViewModel flow) | `status` | the ViewModel flow is `uiState` |
 | `LoginRequest.identificador` / `clave`, `SessionResponse.expira` | `identifier` / `password`, `expiresAt` | JSON names kept with `@SerializedName` until #8 adopts Team 3's API |
+
+## 9. Changed by Team 3's API (#39)
+
+The app now follows Team 3's mobile routes (CSIM-19). These names were removed or replaced; sections 3–8 keep the history of the rename.
+
+| Before | Now | Notes |
+| :--- | :--- | :--- |
+| `AccessResult.AUTHORIZED` | `AccessResult.DOOR_OPENED` | Team 3's `authorized` is not final; the node reports `door opened` |
+| `RequestStatus` `PRESENT` / `BUSY` / `EXPIRED`, `apiCode`, `fromCode` | only `PENDING` / `COMPLETED` | Team 3 returns only `result` |
+| `AccessResult.alternativeCodes` | removed | only the contract vocabulary |
+| `MobileSession.expiresAtIso` / `biometricCredentialId` / `authorizationHeader()` | removed | the token travels in the body, not in a Bearer header |
+| `AccessUiState.isRequestExpired` | removed | a node that never reports ends in "not confirmed" with retry |
+| `logIn(identifier, password, biometricPublicKey)` / `requestBiometricChallenge` / `logInBiometrically` | `logIn(identifier)`; in the ViewModel `logIn(identifier, verifyUser)` | identity checked on the phone first |
+| `getPresence(session, door)` / `getRequestStatus(session, requestId, door)` | `getPresence(door)` / `getRequestStatus(requestId, door)` | Team 3's routes take no session |
+| `NetworkTopology` (`CentralServer` / `NodePerDoor`), `API_MODE`, `API_URL_EXTERIOR` / `INTERIOR` | removed; `ApiClient.normalizeUrl`, `API_URL_CENTRAL` | the app only talks to the central server |
+| `DeviceBiometrics.linkedCredential` / `createKey` / `save` / `discard` / `signWithBiometrics`, `NewBiometricKey`, `BiometricCredential` | `linkedIdentifier` / `link` / `verifyUser` | no Keystore key |
+| `SessionResponse`, `AccessRequestCreate`, `AccessRequestStatus`, biometric DTOs | `LoginResponse`, `LogoutRequest`, `MobileAccessRequest`, `MobileAccessResponse` | |
+| `AccessDoor.apiCode` `exterior` / `interior` | `EXTERIOR` / `INTERIOR` | Team 3's door codes |

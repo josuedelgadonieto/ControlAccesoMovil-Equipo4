@@ -16,15 +16,10 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        val apiMode = ((project.findProperty("API_MODE") as? String) ?: "central").replace("\"", "")
-        val apiUrlCentral = ((project.findProperty("API_URL_CENTRAL") as? String) ?: "https://raspberrypi.local:8000/").replace("\"", "")
-        val apiUrlExterior = ((project.findProperty("API_URL_EXTERIOR") as? String) ?: "https://nodo-exterior.local:8000/").replace("\"", "")
-        val apiUrlInterior = ((project.findProperty("API_URL_INTERIOR") as? String) ?: "https://nodo-interior.local:8000/").replace("\"", "")
-
-        buildConfigField("String", "API_MODE", "\"$apiMode\"")
+        // Team 3's central server (HTTPS on 8443). The app never connects to a door node.
+        // Override it with -PAPI_URL_CENTRAL=https://<server IP>:8443/ (issue #41).
+        val apiUrlCentral = ((project.findProperty("API_URL_CENTRAL") as? String) ?: "https://servidor-central.local:8443/").replace("\"", "")
         buildConfigField("String", "API_URL_CENTRAL", "\"$apiUrlCentral\"")
-        buildConfigField("String", "API_URL_EXTERIOR", "\"$apiUrlExterior\"")
-        buildConfigField("String", "API_URL_INTERIOR", "\"$apiUrlInterior\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

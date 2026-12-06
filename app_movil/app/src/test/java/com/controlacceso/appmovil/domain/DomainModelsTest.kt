@@ -11,8 +11,9 @@ class DomainModelsTest {
 
     @Test
     fun accessDoorResolvesValidAndInvalidCodes() {
-        assertEquals(AccessDoor.EXTERIOR, AccessDoor.fromCode("exterior"))
-        assertEquals(AccessDoor.INTERIOR, AccessDoor.fromCode("INTERIOR"))
+        assertEquals(AccessDoor.EXTERIOR, AccessDoor.fromCode("EXTERIOR"))
+        assertEquals(AccessDoor.INTERIOR, AccessDoor.fromCode(" interior "))
+        assertEquals("EXTERIOR", AccessDoor.EXTERIOR.apiCode)
         assertNull(AccessDoor.fromCode("bodega"))
     }
 
@@ -21,14 +22,9 @@ class DomainModelsTest {
         IdentifiedUser("   ")
     }
 
-    @Test
-    fun mobileSessionBuildsBearerHeader() {
-        val session = MobileSession(
-            token = "tok_abc123",
-            expiresAtIso = "2026-11-30T03:00:00Z",
-            user = IdentifiedUser("1111")
-        )
-        assertEquals("Bearer tok_abc123", session.authorizationHeader())
+    @Test(expected = IllegalArgumentException::class)
+    fun mobileSessionRejectsBlankToken() {
+        MobileSession(token = " ", user = IdentifiedUser("1111"))
     }
 
     @Test
@@ -52,21 +48,6 @@ class DomainModelsTest {
     }
 
     @Test
-    fun requestStatusMapsServerCodesIncludingPresent() {
-        assertEquals(RequestStatus.PRESENT, RequestStatus.fromCode("present"))
-        assertEquals(RequestStatus.PENDING, RequestStatus.fromCode("pending"))
-        assertEquals(RequestStatus.BUSY, RequestStatus.fromCode("busy"))
-        assertEquals(RequestStatus.COMPLETED, RequestStatus.fromCode("complete"))
-        assertEquals(RequestStatus.EXPIRED, RequestStatus.fromCode("expired"))
-    }
-
-    @Test
-    fun unknownRequestStatusIsNotTurnedIntoPending() {
-        assertNull(RequestStatus.fromCode("error_interno"))
-        assertNull(RequestStatus.fromCode(null))
-    }
-
-    @Test
     fun accessRequestUpdatesStatusAndDetectsCompletion() {
         val initial = AccessRequest(id = UUID.randomUUID(), door = AccessDoor.INTERIOR)
         assertFalse(initial.isFinished())
@@ -74,31 +55,28 @@ class DomainModelsTest {
 
         val completed = initial.withUpdate(
             newStatus = RequestStatus.COMPLETED,
-            newResult = AccessResult.AUTHORIZED
+            newResult = AccessResult.DOOR_OPENED
         )
         assertTrue(completed.isFinished())
-        assertEquals(AccessResult.AUTHORIZED, completed.result)
+        assertEquals(AccessResult.DOOR_OPENED, completed.result)
         assertEquals(AccessDoor.INTERIOR, completed.door)
     }
 
     @Test
-    fun accessResultMapsOfficialSystemVocabulary() {
-        assertEquals(AccessResult.AUTHORIZED, AccessResult.fromCode("autorizado"))
-        assertEquals(AccessResult.NO_PERMISSION, AccessResult.fromCode("sin_permiso"))
-        assertEquals(AccessResult.NOT_RECOGNIZED, AccessResult.fromCode("no_reconocido"))
-        assertEquals(AccessResult.SYSTEM_ERROR, AccessResult.fromCode("error_sistema"))
-        assertNull(AccessResult.fromCode("desconocido"))
-    }
-
-    @Test
-    fun accessResultAcceptsTeam3CentralServerVocabulary() {
-        assertEquals(AccessResult.AUTHORIZED, AccessResult.fromCode("authorized"))
-        assertEquals(AccessResult.AUTHORIZED, AccessResult.fromCode("door opened"))
+    fun accessResultMapsTeam3Vocabulary() {
+        assertEquals(AccessResult.DOOR_OPENED, AccessResult.fromCode("door opened"))
         assertEquals(AccessResult.NO_PERMISSION, AccessResult.fromCode("no permission"))
         assertEquals(AccessResult.NOT_RECOGNIZED, AccessResult.fromCode(" Not Recognized "))
         assertEquals(AccessResult.SYSTEM_ERROR, AccessResult.fromCode("system error"))
         assertNull(AccessResult.fromCode(null))
         assertNull(AccessResult.fromCode(""))
+        assertNull(AccessResult.fromCode("autorizado"))
+    }
+
+    @Test
+    fun authorizedIsNotAFinalResult() {
+        // "authorized" only means the server ordered the node to open; the node reports later.
+        assertNull(AccessResult.fromCode(AccessResult.AUTHORIZED_CODE))
     }
 
     @Test
@@ -106,19 +84,22 @@ class DomainModelsTest {
         assertEquals(AccessResult.INTERLOCK_BLOCKED, AccessResult.fromCode("interlock blocked"))
         assertEquals(AccessResult.NO_PRESENCE, AccessResult.fromCode("no presence"))
         assertEquals(AccessResult.OPENING_FAILED, AccessResult.fromCode("opening failed"))
-        assertEquals(AccessResult.INTERLOCK_BLOCKED, AccessResult.fromCode("bloqueado_interbloqueo"))
 
         val physical = AccessResult.entries.filter { it.isPhysicalResult }.toSet()
         assertEquals(
-            setOf(AccessResult.INTERLOCK_BLOCKED, AccessResult.NO_PRESENCE, AccessResult.OPENING_FAILED),
+            setOf(
+                AccessResult.DOOR_OPENED,
+                AccessResult.INTERLOCK_BLOCKED,
+                AccessResult.NO_PRESENCE,
+                AccessResult.OPENING_FAILED
+            ),
             physical
         )
     }
 
     @Test
-    fun eachResultHasUniqueCodesAndUserMessage() {
-        val codes = AccessResult.entries.flatMap { listOf(it.apiCode) + it.alternativeCodes }
-            .map { it.lowercase() }
+    fun eachResultHasUniqueCodeAndUserMessage() {
+        val codes = AccessResult.entries.map { it.apiCode.lowercase() }
         assertEquals(codes.size, codes.toSet().size)
         val messages = AccessResult.entries.map { it.messageRes }
         assertTrue(messages.all { it != 0 })

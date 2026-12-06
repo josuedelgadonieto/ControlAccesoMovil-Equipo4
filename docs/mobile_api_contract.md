@@ -1,4 +1,7 @@
 # Mobile API Contract
+
+> **Historical.** This document describes the original single-Raspberry app recovered from `Gowrgie/ControlAccesoLocal` (C1). The app no longer uses these routes: it follows Team 3's central server since #39. See [`integration_proposal.md`](./integration_proposal.md).
+
 The Raspberry Pi exposes a local HTTPS service for the Android app. It reuses
 the existing validation logic (access_logic.py) and authentication module
 (autenticacion.py). The service is reachable only from the local network

@@ -13,7 +13,7 @@ import org.junit.Test
 /** Pure UI state rules: no coroutines or repository needed. */
 class AccessUiStateTest {
 
-    private val session = MobileSession(token = "token-prueba", expiresAtIso = "2026-12-07T12:00:00Z")
+    private val session = MobileSession(token = "token-prueba")
 
     private fun onRequestScreen(
         door: AccessDoor,
@@ -53,14 +53,5 @@ class AccessUiStateTest {
         assertFalse(onRequestScreen(AccessDoor.EXTERIOR, active, isProcessing = true).canRequestAccess)
         assertFalse(AccessUiState(screen = AccessScreen.IDENTIFICATION, presence = active).canRequestAccess)
         assertFalse(AccessUiState(screen = AccessScreen.RESULT, session = session, presence = active).canRequestAccess)
-    }
-
-    @Test
-    fun `isRequestExpired is true only with status EXPIRED`() {
-        val id = UUID.randomUUID()
-        val door = AccessDoor.INTERIOR
-        assertTrue(AccessUiState(request = AccessRequest(id, door, RequestStatus.EXPIRED)).isRequestExpired)
-        assertFalse(AccessUiState(request = AccessRequest(id, door, RequestStatus.COMPLETED)).isRequestExpired)
-        assertFalse(AccessUiState().isRequestExpired)
     }
 }
