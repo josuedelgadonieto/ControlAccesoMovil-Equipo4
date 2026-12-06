@@ -1,6 +1,6 @@
 @startuml 01_use_cases
 ' Use case diagram — Team 4, package "04 - Mobile app and UML" (C7)
-' Based on documentacion/uml_use_cases.md (ControlAccesoLocal) and adapted to the
+' Based on docs/uml_use_cases.md (ControlAccesoLocal) and adapted to the
 ' airlock with two doors: door selection, PIR presence per door, request follow-up,
 ' expired request and blocked door were added.
 

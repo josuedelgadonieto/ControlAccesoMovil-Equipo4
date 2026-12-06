@@ -1,0 +1,142 @@
+@startuml 04_activity_diagram
+' Activity diagram — Team 4, package "04 - Mobile app and UML" (C9)
+' Full access operation in the two-door airlock, from identification to the return
+' to idle state, following Team 3's flow (docs/integration_proposal.md,
+' section 2): app -> central server, server -> door node, app polls the status by requestId.
+' Decisions follow AccessViewModel: the app only shows the system's decision and never
+' confuses a technical failure with access denied.
+
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #1A5490
+skinparam ActivityDiamondBackgroundColor #E8F4FD
+
+|User|
+start
+:Open the app;
+
+|Mobile app|
+repeat :Show identification screen;
+  |User|
+  if (Phone with linked biometrics?) then (yes, uses biometrics)
+    :Confirm identity with BiometricPrompt;
+    |Mobile app|
+    :Request challenge and sign it with the Keystore key;
+  else (no)
+    :Type identifier and password;
+    |Mobile app|
+  endif
+  :Send POST /sessions to the central server;
+  if (System response?) then (401 / rejection)
+    :Show "Incorrect identifier or password";
+  elseif () then (IOException / 503)
+    :Show "Could not connect to the system";
+  else (200 with token)
+  endif
+repeat while (Session verified?) is (no) not (yes)
+
+:Keep MobileSession in memory;
+
+|User|
+:Select door;
+note right
+  Exterior door or Interior door.
+  Changing the door restarts the
+  PIR polling for that door.
+end note
+
+|Mobile app|
+repeat :Query GET /presence for the selected door (every 1 s);
+  if (Response?) then (401)
+    :Clear session;
+    :Show "Your session expired";
+    stop
+  elseif () then (429)
+    :Wait Retry-After;
+  elseif () then (503 / IOException)
+    :Presence unknown;
+    :Show "The door sensor is not available";
+  else (200)
+  endif
+repeat while (PIR of the selected door with active presence?) is (no) not (yes)
+
+:Enable "Request access";
+
+|User|
+:Tap "Request access";
+
+|Mobile app|
+:Stop PIR polling;
+:Generate request UUID;
+:Send POST /access-requests with requestId and door;
+
+if (Submission accepted?) then (202 / 409)
+  |Central server|
+  :Decide permission (user and door);
+  if (Authorized?) then (yes)
+    :Notify the door node;
+    |Door node|
+    :Check interlock and presence;
+    :Open the door or block it;
+    :Report the physical outcome;
+    |Central server|
+  else (no)
+  endif
+  :Store the final result of requestId;
+  note right
+    The server and the node work
+    while the app polls the status.
+  end note
+  |Mobile app|
+  repeat :Query GET /access-requests/{id} with the same UUID;
+    if (state?) then (busy)
+      :Show "Controller busy, in queue";
+    else (pending / retryable network failure)
+      :Show "Processing…";
+    endif
+  repeat while (complete, expired, error or 20 s elapsed?) is (no) not (yes)
+
+
+  if (Result?) then (complete / authorized)
+    :Show "Access authorized";
+  elseif () then (complete / no permission)
+    :Show "You do not have permission for this door";
+  elseif () then (complete / not recognized)
+    :Show "The system could not identify you";
+  elseif () then (complete / interlock blocked)
+    :Show "The other airlock door is open";
+  elseif () then (complete / no presence)
+    :Show "The sensor no longer detects anyone in front of the door";
+  elseif () then (complete / opening failed)
+    :Show "You had permission, but the door could not open";
+  elseif () then (expired)
+    :Show "The request expired";
+  elseif () then (401)
+    :Clear session;
+    :Show "Your session expired";
+    stop
+  else (system error / 503 / IOException / 20 s)
+    :Show "Technical failure, try another method";
+    |User|
+    if (Check status?) then (yes)
+      |Mobile app|
+      :Check again with the same UUID;
+      note right: Never duplicates the access\n(idempotency).
+    else (no)
+      |Mobile app|
+    endif
+  endif
+elseif () then (401)
+  :Clear session;
+  :Show "Your session expired";
+  stop
+else (403 / 429 / 503 / IOException)
+  :Show controlled technical failure;
+endif
+
+:Wait a few seconds or "Back to start";
+:Cancel polling and clear AccessUiState;
+:Log out with DELETE /sessions;
+:Return to idle state (identification);
+stop
+
+@enduml

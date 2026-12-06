@@ -1,7 +1,7 @@
 @startuml 02_class_diagram
 ' Class diagram — Team 4, package "04 - Mobile app and UML" (C8)
 ' Matches the Kotlin code in app_movil/ (package com.controlacceso.appmovil) 1 to 1,
-' after the English rename (#20). Names follow documentacion/glossary.md.
+' after the English rename (#20). Names follow docs/glossary.md.
 
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
