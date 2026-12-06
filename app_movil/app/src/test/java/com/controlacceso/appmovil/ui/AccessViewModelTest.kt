@@ -381,7 +381,7 @@ class AccessViewModelTest {
         vm.requestAccess()
         runCurrent()
 
-        advance(20_000)
+        advance(30_000)
         val status = vm.uiState.value
         assertEquals(AccessResult.SYSTEM_ERROR, status.finalResult)
         assertTrue(status.canRetryStatus)

@@ -84,7 +84,7 @@ end note
 
 note bottom of UC_Expired
   The node did not report in time
-  (20 s): the user can check the
+  (30 s): the user can check the
   same request again.
 end note
 

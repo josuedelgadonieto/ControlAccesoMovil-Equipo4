@@ -29,7 +29,7 @@ Derived from [`docs/uml_use_cases.md`](../docs/uml_use_cases.md) (originally fro
 | **Follow the request** | **New**: polling of `GET /access/mobile/{requestId}` until the node reports | C4 |
 | View access result | Preserved | C5 |
 | View technical failure | Preserved | C5 |
-| **View unconfirmed opening** | **New**: the node did not report in 20 s; the same request can be checked again | C5 |
+| **View unconfirmed opening** | **New**: the node did not report in 30 s; the same request can be checked again | C5 |
 | **View blocked door (interlock / no presence / opening failed)** | **New**: airlock interlock (Team 1), lost presence, or failed opening | C5 |
 | Return to idle state | Preserved | C5 |
 
@@ -62,5 +62,5 @@ Design decisions captured in the class diagram:
 `03_sequence_diagram.puml` and `04_activity_diagram.puml` model a complete two-door access operation end to end:
 1. User identification: identity check on the phone (fingerprint or screen lock), then `POST /auth/login` with the identifier.
 2. Door selection (`EXTERIOR` or `INTERIOR`) and periodic PIR presence polling (enabling **Request access** only when presence is `Active`).
-3. Idempotent request submission (`POST /access/mobile` with a UUID) and status polling of `GET /access/mobile/{requestId}` while the result is `authorized` (20 s limit, then "check status").
+3. Idempotent request submission (`POST /access/mobile` with a UUID) and status polling of `GET /access/mobile/{requestId}` while the result is `authorized` (30 s limit, then "check status").
 4. Separate rendering of granted/denied server results, **physical node outcomes** (`INTERLOCK_BLOCKED`, `NO_PRESENCE`, `OPENING_FAILED`), HTTP/network failures (`401`, `429`, `503`), and automatic/manual return to idle (`Log out`).

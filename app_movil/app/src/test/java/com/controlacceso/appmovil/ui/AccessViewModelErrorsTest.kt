@@ -355,7 +355,7 @@ class AccessViewModelErrorsTest {
     fun `a node that never reports ends in a timeout that can be checked again`() = vmTest {
         // Team 3 keeps "authorized" until the node acks; an offline node never does.
         enterAndRequest(AccessDoor.INTERIOR)
-        advance(20_000)
+        advance(30_000)
 
         val status = vm.uiState.value
         assertEquals(AccessResult.SYSTEM_ERROR, status.finalResult)

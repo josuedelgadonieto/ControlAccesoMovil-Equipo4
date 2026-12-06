@@ -58,7 +58,7 @@ class AccessViewModel(
     private val repository: AccessRepository,
     private val presencePollIntervalMs: Long = 1_000L,
     private val statusPollIntervalMs: Long = 1_000L,
-    private val requestTimeoutMs: Long = 20_000L,
+    private val requestTimeoutMs: Long = 30_000L,
     private val generateRequestId: () -> UUID = UUID::randomUUID
 ) : ViewModel() {
 

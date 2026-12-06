@@ -60,7 +60,7 @@
     <string name="result_no_permission">No tienes permiso para esta puerta.</string>
     <string name="result_not_recognized">El sistema no pudo identificarte.</string>
     <string name="result_system_error">El sistema no pudo procesar la solicitud. Intenta de nuevo u otro método de acceso.</string>
-    <string name="result_interlock_blocked">La otra puerta de la antecámara está abierta. Espera a que se cierre e intenta de nuevo.</string>
+    <string name="result_interlock_blocked">La otra puerta de la antecámara está abierta o la antecámara está en alarma. Espera e intenta de nuevo.</string>
     <string name="result_no_presence">El sensor ya no detecta a nadie frente a la puerta. Acércate e intenta de nuevo.</string>
     <string name="result_opening_failed">Tenías permiso, pero la puerta no pudo abrirse. Avisa al responsable del laboratorio.</string>
 </resources>

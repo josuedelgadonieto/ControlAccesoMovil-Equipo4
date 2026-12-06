@@ -79,7 +79,7 @@ if (Answer?) then (authorized)
   :Ack with the physical outcome;
   |Mobile app|
   repeat :Query GET /access/mobile/{requestId} with the same UUID;
-  repeat while (still "authorized" and less than 20 s?) is (yes) not (no)
+  repeat while (still "authorized" and less than 30 s?) is (yes) not (no)
   if (Result?) then (door opened)
     :Show "Door opened";
   elseif () then (interlock blocked)
@@ -88,7 +88,7 @@ if (Answer?) then (authorized)
     :Show "The sensor no longer detects anyone in front of the door";
   elseif () then (opening failed)
     :Show "You had permission, but the door could not open";
-  else (20 s without the node / 404 / 503 / IOException)
+  else (30 s without the node / 404 / 503 / IOException)
     :Show "The door has not confirmed the opening";
     |User|
     if (Check status?) then (yes)

@@ -103,7 +103,7 @@ alt authorized
   Server -> Node : open order (command channel)
   Node -> Node : checks interlock and presence;\nopens or blocks the door
   Node --> Server : ack: door opened / interlock blocked /\nno presence / opening failed
-  loop every 1 s until a physical result or 20 s
+  loop every 1 s until a physical result or 30 s
     VM -> Repo : getRequestStatus(requestId, door)
     Repo -> Api : getAccessStatus(requestId)
     Api -> Server : GET /access/mobile/{requestId}
@@ -140,7 +140,7 @@ else Opening failed (opening failed)
   VM --> Res : finalResult = OPENING_FAILED
   Res --> User : "You had permission, but the door\ncould not open."
   note right of Res : Physical results: the user had permission,\nbut the door did not open. They are never\nshown as missing permission or as a\ntechnical failure (AccessResult.isPhysicalResult).
-else Technical error (system error, 503, IOException, 404,\nor the node did not report in 20 s)
+else Technical error (system error, 503, IOException, 404,\nor the node did not report in 30 s)
   VM --> Res : finalResult = SYSTEM_ERROR,\ncanRetryStatus = true
   Res --> User : "The system could not process the request.\nTry again or use another access method."
   note right of Res : A technical failure is never\nshown as access denied.
