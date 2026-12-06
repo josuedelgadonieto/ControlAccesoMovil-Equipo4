@@ -16,6 +16,16 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        val apiModo = ((project.findProperty("API_MODO") as? String) ?: "central").replace("\"", "")
+        val apiUrlCentral = ((project.findProperty("API_URL_CENTRAL") as? String) ?: "https://raspberrypi.local:8000/").replace("\"", "")
+        val apiUrlExterior = ((project.findProperty("API_URL_EXTERIOR") as? String) ?: "https://nodo-exterior.local:8000/").replace("\"", "")
+        val apiUrlInterior = ((project.findProperty("API_URL_INTERIOR") as? String) ?: "https://nodo-interior.local:8000/").replace("\"", "")
+
+        buildConfigField("String", "API_MODO", "\"$apiModo\"")
+        buildConfigField("String", "API_URL_CENTRAL", "\"$apiUrlCentral\"")
+        buildConfigField("String", "API_URL_EXTERIOR", "\"$apiUrlExterior\"")
+        buildConfigField("String", "API_URL_INTERIOR", "\"$apiUrlInterior\"")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -33,6 +43,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

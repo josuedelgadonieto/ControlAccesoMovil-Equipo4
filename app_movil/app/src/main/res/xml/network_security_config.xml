@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
+    <!--
+        Al cerrar el acuerdo de certificados TLS con los Equipos 2 y 3 (issue #2 / #8),
+        sustituir res/raw/raspberrypi_cert.pem por el certificado oficial emitido para
+        el servidor central y/o los nodos de cada puerta.
+    -->
     <domain-config>
         <domain includeSubdomains="true">raspberrypi.local</domain>
+        <domain includeSubdomains="true">nodo-exterior.local</domain>
+        <domain includeSubdomains="true">nodo-interior.local</domain>
         <trust-anchors>
             <certificates src="@raw/raspberrypi_cert"/>
         </trust-anchors>
