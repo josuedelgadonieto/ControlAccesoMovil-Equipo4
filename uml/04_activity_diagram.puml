@@ -1,7 +1,7 @@
 @startuml 04_activity_diagram
 ' Activity diagram — Team 4, package "04 - Mobile app and UML" (C9)
 ' Full access operation in the two-door airlock, from identification to the return
-' to idle state, following Team 3's flow (documentacion/contrato_integracion_propuesto.md,
+' to idle state, following Team 3's flow (docs/integration_proposal.md,
 ' section 2): app -> central server, server -> door node, app polls the status by requestId.
 ' Decisions follow AccessViewModel: the app only shows the system's decision and never
 ' confuses a technical failure with access denied.

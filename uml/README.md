@@ -4,8 +4,8 @@ PlantUML sources (`.puml`) under `uml/`. They are imported into the shared Enter
 
 | File | Criterion | Current Status |
 |---|---|---|
-| `01_casos_de_uso.puml` | C7 | Merged in `main` (PR #14); English `.puml` translation tracked in `#22` and EA Package `04` sync in `#3` |
-| `02_diagrama_clases.puml` | C8 | Updated in `#8` (PR #28); post-`#20` English class names & final `#4` screen sync tracked in `#22` and `#3` |
+| `01_use_cases.puml` | C7 | English, matches the current flow (#22). EA Package `04` sync in `#3` |
+| `02_class_diagram.puml` | C8 | English, 1:1 with the code after `#20` (#22). Updated again after `#21` (`UiText`) and `#4`. EA sync in `#3` |
 | `03_sequence_diagram.puml` | C9 | English, with Team 3's flow (app → central server → door node) and physical node outcomes (#22) |
 | `04_activity_diagram.puml` | C9 | English, with Team 3's flow and physical node outcomes (#22) |
 
@@ -23,18 +23,17 @@ Derived from [`docs/uml_use_cases.md`](../docs/uml_use_cases.md) (originally fro
 | Link this phone | Preserved | C2 |
 | Use secure local connection | Preserved | C4 |
 | **Select door (exterior / interior)** | **New** | C2 |
-| **View presence (PIR per door)** | Adapted: single PIR extended per door | C3 |
+| **Check PIR presence at the door** | Adapted: single PIR extended per door | C3 |
 | Request access | Preserved | C2, C4 |
-| **Track access request status** | **New**: explicit polling of `GET /access-requests/{id}` | C4 |
-| View result | Preserved | C5 |
+| **Follow the request** | **New**: explicit polling of `GET /access-requests/{id}` | C4 |
+| View access result | Preserved | C5 |
 | View technical failure | Preserved | C5 |
 | **View expired request** | **New**: `EXPIRED` contract state | C5 |
-| **View blocked door (interlock / no presence / opening failed)** | **New**: airlock interlock (Team 1), lost presence, or failed opening | C5 |
+| **View blocked door (interlock / no presence)** | **New**: airlock interlock (Team 1), lost presence, or failed opening | C5 |
 | Return to idle state | Preserved | C5 |
-| Log out | Preserved | C5 |
 
 **Actors:**
-- **User** (registered user identifying on the mobile app).
+- **Registered user** (identifies on the mobile app).
 - **Access system**: central server (Team 3) and/or door node (Team 2), depending on the topology (`NetworkTopology`). It resolves permissions and hardware interlock; the app never decides access.
 - **Android biometric service** (`BiometricPrompt` + Android Keystore).
 
@@ -42,13 +41,13 @@ Derived from [`docs/uml_use_cases.md`](../docs/uml_use_cases.md) (originally fro
 
 ## Classes (`C8`)
 
-`02_diagrama_clases.puml` maps 1:1 to the real Kotlin packages under `app_movil/app/src/main/java/com/controlacceso/appmovil/` (renamed to English in `#20` following [`docs/glossary.md`](../docs/glossary.md)):
+`02_class_diagram.puml` maps 1:1 to the real Kotlin packages under `app_movil/app/src/main/java/com/controlacceso/appmovil/` (renamed to English in `#20` following [`docs/glossary.md`](../docs/glossary.md)):
 
 | Package | Classes / Types | Responsibility |
 |---|---|---|
 | `domain` | `AccessDoor`, `MobileSession`, `IdentifiedUser`, `PresenceState`, `RequestStatus`, `AccessResult`, `AccessRequest`, `OperationResult`, `AccessRepository` | Pure OOP domain model & repository contract (C6) |
 | `ui` | `AccessViewModel`, `AccessUiState`, `AccessScreen`, `IdentificationScreen`, `RequestScreen`, `ResultScreen` | Identification → Request → Result flow (C2, C3, C5) |
-| `data` | `ApiService`, `ApiClient`, `DeviceBiometrics`, `NetworkTopology`, `RemoteAccessRepository`, DTOs (`AccessRequestModels`, `SessionModels`) | Network topologies (`CentralServer` / `NodePerDoor`), Retrofit/TLS, Keystore biometrics (C4) |
+| `data` | `ApiService`, `ApiClient`, `DeviceBiometrics` (+ `NewBiometricKey`, `BiometricCredential`, `BiometricError`), `NetworkTopology`, `RemoteAccessRepository`, DTOs (`AccessRequestModels`, `SessionModels`) | Network topologies (`CentralServer` / `NodePerDoor`), Retrofit/TLS, Keystore biometrics (C4) |
 | `navigation` | `AppNavigation`, `Routes` | Screen navigation graph (being wired to `AccessViewModel` in `#4`) |
 
 Design decisions captured in the class diagram:
