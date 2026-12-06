@@ -9,7 +9,7 @@ permissions and returns the access result.
 - Android Studio with the Android SDK used by `app/build.gradle.kts`.
 - Minimum runtime SDK is Android 7.0 (API 24).
 - The Raspberry Pi must run the HTTPS API on the same local network. See the
-  [mobile API contract](../documentacion/mobile_api_contract.md) for setup.
+  [mobile API contract](../docs/mobile_api_contract.md) for setup.
 
 To install a debug build on a connected Android device from this directory:
 
@@ -39,5 +39,5 @@ compatible handset remains to be tested.
 | `navigation/` | Navigation, session state, presence checks, and access request status |
 | `data/` | HTTP service, transport models, and the Android Keystore biometric credential |
 
-- [Android class design](../documentacion/android_class_design.md)
+- [Android class design](../docs/android_class_design.md)
 - [Original mobile wireframes](../wireframe/app). The identification mockups show the earlier passcode layout. The current identification screen adds phone linking and invokes the Android system prompt for biometric sign-in.
