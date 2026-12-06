@@ -20,7 +20,10 @@ interface ApiService {
     suspend fun logout(@Header("Authorization") bearerToken: String): Response<Unit>
 
     @GET("presence")
-    suspend fun getPresence(@Header("Authorization") bearerToken: String): Response<PresenceResponse>
+    suspend fun getPresence(
+        @Header("Authorization") bearerToken: String,
+        @Query("door") door: String? = null
+    ): Response<PresenceResponse>
 
     @POST("access-requests")
     suspend fun createAccessRequest(
