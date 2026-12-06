@@ -1,7 +1,8 @@
 @startuml 02_class_diagram
 ' Class diagram — Team 4, package "04 - Mobile app and UML" (C8)
 ' Matches the Kotlin code in app_movil/ (package com.controlacceso.appmovil) 1 to 1,
-' after the English rename (#20). Names follow docs/glossary.md.
+' after the English rename (#20), strings.xml (#21) and the screens wired to the
+' ViewModel (#4). Names follow docs/glossary.md.
 
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
@@ -19,7 +20,7 @@ package "domain" {
     INTERIOR
     --
     + apiCode : String
-    + label : String
+    + labelRes : Int
     + {static} fromCode(code : String?) : AccessDoor?
   }
 
@@ -66,7 +67,7 @@ package "domain" {
     OPENING_FAILED
     --
     + apiCode : String
-    + message : String
+    + messageRes : Int
     + alternativeCodes : Array<String>
     + isPhysicalResult : Boolean
     + {static} fromCode(code : String?) : AccessResult?
@@ -129,7 +130,7 @@ package "ui" {
     + isProcessing : Boolean
     + request : AccessRequest?
     + finalResult : AccessResult?
-    + message : String?
+    + message : UiText?
     + canRetryStatus : Boolean
     + canRequestAccess : Boolean
     + isRequestExpired : Boolean
@@ -137,6 +138,10 @@ package "ui" {
 
   class AccessViewModel {
     - repository : AccessRepository
+    - presencePollIntervalMs : Long
+    - statusPollIntervalMs : Long
+    - requestTimeoutMs : Long
+    - generateRequestId : () -> UUID
     - presenceJob : Job?
     - requestJob : Job?
     + uiState : StateFlow<AccessUiState>
@@ -150,15 +155,49 @@ package "ui" {
     - startPresencePolling()
     - followRequest(session, request)
     - finish(request)
-    - technicalFailure(message, retry)
+    - technicalFailure(message : UiText, retry : Boolean)
     - sessionExpired()
     - stopJobs()
     + {static} factory(repository) : ViewModelProvider.Factory
   }
 
-  class IdentificationScreen <<Composable>>
-  class RequestScreen <<Composable>>
-  class ResultScreen <<Composable>>
+  interface UiText <<sealed>> {
+    + resolve(context : Context) : String
+    + {static} of(resId : Int, args) : UiText
+  }
+  class "UiText.Resource" as UiResource <<data>> {
+    + resId : Int
+    + args : List<Any>
+  }
+  class "UiText.Plain" as UiPlain <<data>> {
+    + text : String
+  }
+
+  class IdentificationScreen <<Composable>> {
+    isProcessing : Boolean
+    message : UiText?
+    biometrics : DeviceBiometrics
+    onLogIn(identifier, password, newKey)
+    onLogInBiometrically(credentialId, signChallenge)
+  }
+  class RequestScreen <<Composable>> {
+    selectedDoor : AccessDoor
+    presence : PresenceState?
+    message : UiText?
+    canRequestAccess : Boolean
+    isProcessing : Boolean
+    onSelectDoor(door)
+    onRequestAccess()
+    onReturnToIdle()
+  }
+  class ResultScreen <<Composable>> {
+    finalResult : AccessResult?
+    message : UiText?
+    isProcessing : Boolean
+    canRetryStatus : Boolean
+    onCheckStatus()
+    onReturnToIdle()
+  }
 }
 
 ' =====================================================================
@@ -211,7 +250,6 @@ package "data" {
 
   class ApiClient <<object>> {
     - okHttpClient : OkHttpClient
-    + service : ApiService
     + createService(baseUrl : String) : ApiService
     + defaultTopology() : NetworkTopology
     + createRepository(topology : NetworkTopology) : RemoteAccessRepository
@@ -283,6 +321,9 @@ AccessUiState o-- "0..1" MobileSession
 AccessUiState o-- "0..1" AccessRequest
 AccessUiState o-- "0..1" PresenceState
 AccessUiState --> "0..1" AccessResult
+AccessUiState o-- "0..1" UiText
+UiText <|.. UiResource
+UiText <|.. UiPlain
 
 ' Data
 NetworkTopology <|-- TopoCentral
@@ -302,14 +343,18 @@ DeviceBiometrics ..> NewBiometricKey : <<create>>
 DeviceBiometrics ..> BiometricCredential
 DeviceBiometrics ..> BiometricError : <<throw>>
 
-' Navigation and screens (recovered code; #4 connects them to the ViewModel)
+' Navigation and screens (#4): screens only read AccessUiState and call the ViewModel
 MainActivity --> AppNavigation
 AppNavigation --> Routes
+AppNavigation --> "1" AccessViewModel
+AppNavigation ..> ApiClient : createRepository()
 AppNavigation --> IdentificationScreen
 AppNavigation --> RequestScreen
 AppNavigation --> ResultScreen
-AppNavigation ..> ApiClient
+AppNavigation ..> DeviceBiometrics
 IdentificationScreen ..> DeviceBiometrics
+RequestScreen ..> AccessDoor
+ResultScreen ..> AccessResult
 
 note top of AccessRepository
   Object-oriented contract (C6): the ViewModel does not know
@@ -324,8 +369,13 @@ note bottom of AccessResult
 end note
 
 note bottom of AppNavigation
-  The recovered navigation still calls ApiClient.service directly.
-  After #4 it depends on AccessViewModel built with ApiClient.createRepository().
+  Builds AccessViewModel with ApiClient.createRepository() and follows
+  AccessUiState.screen. The screens never talk to the network (#4).
+end note
+
+note bottom of UiText
+  User-facing text comes from strings.xml (English default,
+  values-es for Spanish), so the domain only keeps resource ids (#21).
 end note
 
 @enduml
