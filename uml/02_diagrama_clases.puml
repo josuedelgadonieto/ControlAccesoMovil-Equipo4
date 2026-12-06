@@ -166,9 +166,36 @@ package "ui" {
 package "data" {
 ' =====================================================================
 
-  class RepositorioAccesoRemoto <<pendiente>> {
-    issue #8: implementa RepositorioAcceso
-    con Retrofit y el host de cada puerta
+  abstract class TopologiaRed <<sealed>> {
+    + {static} normalizarUrl(url : String) : String
+    + {static} desdeConfiguracion(modo, urlCentral, urlExterior, urlInterior) : TopologiaRed
+  }
+  class "TopologiaRed.ServidorCentral" as TopoCentral <<data>> {
+    + urlBase : String
+    + urlNormalizada : String
+  }
+  class "TopologiaRed.NodosPorPuerta" as TopoNodos <<data>> {
+    + urlAutenticacion : String
+    + urlNodoExterior : String
+    + urlNodoInterior : String
+    + urlPara(puerta : PuertaAcceso) : String
+  }
+
+  class RepositorioAccesoRemoto {
+    - servicioAutenticacion : ApiService
+    - servicioPorPuerta : (PuertaAcceso) -> ApiService
+    - enviarPuertaEnPeticion : Boolean
+    - gson : Gson
+    + iniciarSesion(identificador, clave, clavePublicaBiometrica) : ResultadoOperacion<SesionMovil>
+    + solicitarRetoBiometrico(credencialId) : ResultadoOperacion<String>
+    + iniciarSesionBiometrica(reto, firma) : ResultadoOperacion<SesionMovil>
+    + cerrarSesion(sesion) : ResultadoOperacion<Unit>
+    + consultarPresencia(sesion, puerta) : ResultadoOperacion<EstadoPresencia>
+    + enviarSolicitud(sesion, solicitudId, puerta) : ResultadoOperacion<SolicitudAcceso>
+    + consultarSolicitud(sesion, solicitudId, puerta) : ResultadoOperacion<SolicitudAcceso>
+    - mapearSolicitud(dto, solicitudId, puerta) : ResultadoOperacion<SolicitudAcceso>
+    - ejecutarSeguro(reintentableEnIo, bloque) : ResultadoOperacion<T>
+    + {static} desdeTopologia(topologia : TopologiaRed, crearServicio) : RepositorioAccesoRemoto
   }
 
   interface ApiService <<Retrofit>> {
@@ -176,15 +203,17 @@ package "data" {
     + createBiometricChallenge(request) : Response<BiometricChallenge>
     + loginBiometrically(request) : Response<SessionResponse>
     + logout(bearerToken) : Response<Unit>
-    + getPresence(bearerToken) : Response<PresenceResponse>
+    + getPresence(bearerToken, door : String?) : Response<PresenceResponse>
     + createAccessRequest(bearerToken, request) : Response<AccessRequestStatus>
     + getAccessRequestStatus(bearerToken, requestId) : Response<AccessRequestStatus>
   }
 
   class ApiClient <<object>> {
-    - BASE_URL : String
     - okHttpClient : OkHttpClient
     + service : ApiService
+    + crearServicio(urlBase : String) : ApiService
+    + topologiaPorDefecto() : TopologiaRed
+    + crearRepositorio(topologia : TopologiaRed) : RepositorioAccesoRemoto
   }
 
   class DeviceBiometrics {
@@ -199,7 +228,10 @@ package "data" {
   class LoginRequest <<DTO>>
   class SessionResponse <<DTO>>
   class PresenceResponse <<DTO>>
-  class AccessRequestCreate <<DTO>>
+  class AccessRequestCreate <<DTO>> {
+    + requestId : String
+    + door : String?
+  }
   class AccessRequestStatus <<DTO>>
 }
 
@@ -243,9 +275,14 @@ EstadoUiAcceso o-- "0..1" EstadoPresencia
 EstadoUiAcceso --> "0..1" ResultadoAcceso
 
 ' Datos
+TopologiaRed <|-- TopoCentral
+TopologiaRed <|-- TopoNodos
 RepositorioAcceso <|.. RepositorioAccesoRemoto
 RepositorioAccesoRemoto --> ApiService
+RepositorioAccesoRemoto ..> TopologiaRed : <<use>>
 ApiClient --> ApiService : crea
+ApiClient ..> RepositorioAccesoRemoto : <<create>>
+ApiClient ..> TopologiaRed : usa
 ApiService ..> LoginRequest
 ApiService ..> SessionResponse
 ApiService ..> PresenceResponse
@@ -274,9 +311,8 @@ note bottom of ResultadoAcceso
 end note
 
 note bottom of AppNavigation
-  Hoy la navegación recuperada aún llama a ApiClient directamente.
-  Al cerrar #4 depende de AccesoViewModel; al cerrar #8 se
-  quita el estereotipo <<pendiente>> de RepositorioAccesoRemoto.
+  Hoy la navegación recuperada aún llama a ApiClient.service directamente.
+  Al cerrar #4 depende de AccesoViewModel inyectado con ApiClient.crearRepositorio().
 end note
 
 @enduml
