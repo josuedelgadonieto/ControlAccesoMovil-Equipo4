@@ -1,20 +1,22 @@
-"""External mock server to test the mobile app without the real nodes (issue #2).
+"""External mock of Team 3's central server, to test the mobile app without it (issue #40).
 
-Implements the contract in ``docs/mobile_api_contract.md``, extended to two doors
-as described in ``docs/integration_proposal.md``:
+It follows the mobile routes of Gowrgie/CentralServerInformationManagement (CSIM-19),
+as agreed in ``docs/integration_proposal.md``:
 
-* ``--mode central`` (Alternative A): a single server; the door travels as
-  ``?door=`` in ``GET /presence`` and as ``"door"`` in ``POST /access-requests``.
-* ``--mode node --door exterior|interior`` (Alternative B): one instance per door,
-  each on its own port, with the endpoints unchanged.
+* ``POST /auth/login {identifier}`` → ``{sessionToken}``
+* ``POST /auth/logout {sessionToken}`` → ``{status}``
+* ``GET /presence?door=EXTERIOR|INTERIOR`` → ``{door, present}``
+* ``POST /access/mobile {sessionToken, door, requestId}`` → ``{requestId, door, result}``
+* ``GET /access/mobile/{requestId}`` → ``{requestId, door, result}``
+
+The server decides (``authorized``, ``no permission``, ``not recognized``, ``system error``).
+After ``authorized`` the mock plays the door node (Team 2): after ``--duration`` seconds it
+"acks" the physical outcome (``door opened``, ``interlock blocked``, ``opening failed``,
+``no presence``) and the status route returns it. Errors use FastAPI's shape: ``{"detail": ...}``.
 
 All permission logic lives here, on the server side. The mobile app never decides
-permissions. This file is temporary: it is removed when integrating with Teams 2
-and 3 (see ``mock_server/README.md``).
-
-Wire values (JSON fields such as ``identificador``/``clave``/``expira`` and the
-result codes such as ``autorizado``) stay as in the original contract. The
-integration agreement with Team 3 decides them, not this file.
+permissions. This file is temporary: it is removed at final integration (see
+``mock_server/README.md``).
 
 Uses only the Python 3.10+ standard library.
 """
@@ -22,109 +24,89 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import secrets
 import ssl
 import threading
 import time
-import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
-DOORS = ("exterior", "interior")
-RESULTS = (
-    "autorizado", "sin_permiso", "no_reconocido", "error_sistema",
-    # Physical outcomes of the node: permission was granted, but the door did not open.
-    "bloqueado_interbloqueo", "sin_presencia", "falla_apertura",
-)
-SESSION_DURATION = timedelta(minutes=10)
-QUEUE_LIMIT_SECONDS = 10.0
-CREDENTIAL_PATTERN = re.compile(r"^[A-Za-z0-9_-]{32}$")
+DOORS = ("EXTERIOR", "INTERIOR")
+AUTHORIZED = "authorized"
+DECISIONS = (AUTHORIZED, "no permission", "not recognized", "system error")
+PHYSICAL_RESULTS = ("door opened", "interlock blocked", "opening failed", "no presence")
+SESSION_DURATION = timedelta(hours=8)
+FAILURE_ENDPOINTS = ("login", "presence", "access", "status")
 
 
 class ApiError(Exception):
-    """Contract error response: HTTP status, message and extra headers."""
+    """Error response: HTTP status and the ``detail`` message, as FastAPI returns it."""
 
-    def __init__(self, status: int, message: str, headers: dict[str, str] | None = None):
-        super().__init__(message)
+    def __init__(self, status: int, detail: str):
+        super().__init__(detail)
         self.status = status
-        self.message = message
-        self.headers = headers or {}
+        self.detail = detail
 
 
 @dataclass(frozen=True)
 class MockUser:
     identifier: str
-    password: str
     name: str
-    allowed_doors: frozenset[str]
+    permissions: frozenset[str]
     active: bool = True
 
 
 @dataclass
 class MockSession:
-    token: str
-    user: MockUser
+    identifier: str
     expires_at: datetime
 
 
 @dataclass
-class MockRequest:
+class MockAttempt:
     request_id: str
-    token: str
+    identifier: str
     door: str
-    accepted_at: float
-    starts_at: float
-    ends_at: float
-    result: str
+    decision: str
+    outcome: str | None = None   # physical result the node will ack
+    ack_at: float | None = None  # None: the node never acks (offline)
 
-    def state(self, now: float) -> str:
-        """Contract state machine: busy → pending → complete, or expired."""
-        if self.starts_at - self.accepted_at > QUEUE_LIMIT_SECONDS:
-            return "expired" if now >= self.accepted_at + QUEUE_LIMIT_SECONDS else "busy"
-        if now < self.starts_at:
-            return "busy"
-        if now < self.ends_at:
-            return "pending"
-        return "complete"
+    def result(self, now: float) -> str:
+        if self.decision == AUTHORIZED and self.ack_at is not None and now >= self.ack_at:
+            return self.outcome
+        return self.decision
 
     def to_json(self, now: float) -> dict:
-        state = self.state(now)
-        return {
-            "request_id": self.request_id,
-            "state": state,
-            "result": self.result if state == "complete" else None,
-        }
+        return {"requestId": self.request_id, "door": self.door, "result": self.result(now)}
 
 
 def default_users() -> dict[str, MockUser]:
     """Test users. Door permissions are decided by the server."""
     users = [
-        MockUser("1111", "123123", "General user", frozenset({"exterior"})),
-        MockUser("1112", "112233", "Technician", frozenset(DOORS)),
-        MockUser("1113", "332211", "Administrator", frozenset(DOORS)),
-        MockUser("1121", "321321", "User without permissions", frozenset()),
-        MockUser("1131", "000000", "Inactive account", frozenset(DOORS), active=False),
+        MockUser("1111", "General user", frozenset({"EXTERIOR"})),
+        MockUser("1112", "Technician", frozenset(DOORS)),
+        MockUser("1113", "Administrator", frozenset(DOORS)),
+        MockUser("1121", "User without permissions", frozenset()),
+        MockUser("1131", "Inactive account", frozenset(DOORS), active=False),
     ]
     return {u.identifier: u for u in users}
 
 
-@dataclass
-class ForcedFailure:
-    status: int
-    times: int
-    retry_after: int = 1
+def _require_string(body: dict, name: str) -> str:
+    """Like FastAPI/pydantic: a missing or non-string field is a 422."""
+    value = body.get(name)
+    if not isinstance(value, str):
+        raise ApiError(422, f"field required: {name}")
+    return value
 
 
 @dataclass
 class MockState:
     """State and rules of the simulated system, independent of HTTP so it can be tested."""
 
-    mode: str = "central"
-    node_door: str | None = None
     operation_duration: float = 1.5
     clock: Callable[[], float] = time.monotonic
     utc_clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
@@ -132,208 +114,163 @@ class MockState:
     presence: dict[str, bool] = field(default_factory=lambda: {d: True for d in DOORS})
     # Physical state of each door, to simulate Team 1's interlock.
     open_doors: dict[str, bool] = field(default_factory=lambda: {d: False for d in DOORS})
+    node_online: bool = True
     sessions: dict[str, MockSession] = field(default_factory=dict)
-    requests: dict[str, MockRequest] = field(default_factory=dict)
-    challenges: dict[str, float] = field(default_factory=dict)
-    failures: dict[str, ForcedFailure] = field(default_factory=dict)
+    attempts: dict[str, MockAttempt] = field(default_factory=dict)
+    failures: dict[str, int] = field(default_factory=dict)
     forced_result: str | None = None
-    queue_end: float = 0.0
     lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def __post_init__(self) -> None:
-        if self.mode not in ("central", "node"):
-            raise ValueError("mode must be 'central' or 'node'")
-        if self.mode == "node" and self.node_door not in DOORS:
-            raise ValueError("node mode requires --door exterior|interior")
-
-    # --- Doors and forced failures -------------------------------------------------
-
-    def resolve_door(self, door: str | None) -> str:
-        """Alternative A requires ``door``; B uses the node's door and validates it if sent."""
-        if door is not None:
-            door = door.strip().lower()
-            if door not in DOORS:
-                raise ApiError(422, "door must be 'exterior' or 'interior'")
-        if self.mode == "central":
-            if door is None:
-                raise ApiError(422, "door is required on the central server")
-            return door
-        if door is not None and door != self.node_door:
-            raise ApiError(422, f"this node only serves the {self.node_door} door")
-        return self.node_door
+    # --- Forced failures -------------------------------------------------------------
 
     def apply_forced_failure(self, endpoint: str) -> None:
-        failure = self.failures.get(endpoint)
-        if failure is None or failure.times <= 0:
+        times = self.failures.get(endpoint, 0)
+        if times <= 0:
             return
-        failure.times -= 1
-        if failure.times == 0:
+        if times == 1:
             del self.failures[endpoint]
-        headers = {"Retry-After": str(failure.retry_after)} if failure.status == 429 else {}
-        raise ApiError(failure.status, f"simulated failure {failure.status}", headers)
+        else:
+            self.failures[endpoint] = times - 1
+        raise ApiError(503, "The server could not process the request; retry.")
 
-    # --- Sessions -------------------------------------------------------------------
-
-    def _new_session(self, user: MockUser) -> MockSession:
-        session = MockSession(
-            token=secrets.token_urlsafe(24),
-            user=user,
-            expires_at=self.utc_clock() + SESSION_DURATION,
-        )
-        self.sessions[session.token] = session
-        return session
-
-    @staticmethod
-    def _session_json(session: MockSession, credential: str | None = None) -> dict:
-        data = {"token": session.token, "expira": session.expires_at.isoformat().replace("+00:00", "Z")}
-        if credential:
-            data["biometric_credential_id"] = credential
-        return data
+    # --- Sessions --------------------------------------------------------------------
 
     def log_in(self, body: dict) -> dict:
-        self.apply_forced_failure("sessions")
-        identifier = body.get("identificador")
-        password = body.get("clave")
-        if not isinstance(identifier, str) or not isinstance(password, str) or not identifier or not password:
-            raise ApiError(422, "identificador and clave are required")
+        identifier = _require_string(body, "identifier")
+        self.apply_forced_failure("login")
+        if not identifier.strip():
+            raise ApiError(401, "identifier is required.")
         user = self.users.get(identifier)
-        if user is None or not secrets.compare_digest(user.password, password) or not user.active:
-            raise ApiError(401, "invalid credentials")
-        credential = None
-        if body.get("biometric_public_key"):
-            credential = secrets.token_urlsafe(24)[:32]
-        return self._session_json(self._new_session(user), credential)
+        if user is None:
+            raise ApiError(401, "Unknown user.")
+        if not user.active:
+            raise ApiError(401, "User is deactivated.")
+        token = secrets.token_urlsafe(32)
+        self.sessions[token] = MockSession(identifier, self.utc_clock() + SESSION_DURATION)
+        return {"sessionToken": token}
 
-    def session_from_header(self, authorization: str | None) -> MockSession:
-        if not authorization or not authorization.startswith("Bearer "):
-            raise ApiError(401, "a Bearer token is required", {"WWW-Authenticate": "Bearer"})
-        session = self.sessions.get(authorization[len("Bearer "):].strip())
-        if session is None or session.expires_at <= self.utc_clock():
-            raise ApiError(401, "invalid or expired session", {"WWW-Authenticate": "Bearer"})
-        return session
+    def log_out(self, body: dict) -> dict:
+        self.sessions.pop(_require_string(body, "sessionToken"), None)
+        return {"status": "ok"}
 
-    def log_out(self, authorization: str | None) -> None:
-        if not authorization or not authorization.startswith("Bearer "):
-            raise ApiError(401, "a Bearer token is required", {"WWW-Authenticate": "Bearer"})
-        self.sessions.pop(authorization[len("Bearer "):].strip(), None)
+    def _resolve_session(self, token: str) -> MockUser | None:
+        session = self.sessions.get(token)
+        if session is None:
+            return None
+        user = self.users.get(session.identifier)
+        if session.expires_at <= self.utc_clock() or user is None or not user.active:
+            del self.sessions[token]
+            return None
+        return user
 
-    def request_biometric_challenge(self, body: dict) -> dict:
-        credential = body.get("credential_id")
-        if not isinstance(credential, str) or not CREDENTIAL_PATTERN.match(credential):
-            raise ApiError(422, "invalid credential_id")
-        challenge = secrets.token_urlsafe(24)[:32]
-        self.challenges[challenge] = self.clock() + 60
-        return {"challenge": challenge}
+    # --- Presence and access ------------------------------------------------------------
 
-    def log_in_biometrically(self, body: dict) -> dict:
-        # Verifying ECDSA P-256 signatures needs libraries outside the standard library.
-        # The mock answers 503 so the app offers login with ID and password instead.
-        if not isinstance(body.get("challenge"), str) or not isinstance(body.get("signature"), str):
-            raise ApiError(422, "challenge and signature are required")
-        raise ApiError(503, "biometrics not available on the mock server; use ID and password")
-
-    # --- Presence and requests --------------------------------------------------------
-
-    def get_presence(self, authorization: str | None, door: str | None) -> dict:
-        self.session_from_header(authorization)
-        door = self.resolve_door(door)
+    def get_presence(self, door: str | None) -> dict:
+        if door is None:
+            raise ApiError(422, "field required: door")
+        if door not in DOORS:
+            raise ApiError(422, "door debe ser EXTERIOR o INTERIOR.")
         self.apply_forced_failure("presence")
-        return {"present": self.presence[door]}
+        # Without node reports, Team 3 falls back to false (fails closed).
+        return {"door": door, "present": self.node_online and self.presence[door]}
 
-    def _validate_uuid(self, value: object) -> str:
-        try:
-            return str(uuid.UUID(str(value)))
-        except ValueError:
-            raise ApiError(422, "request_id must be a UUID") from None
-
-    def _decide_result(self, session: MockSession, door: str) -> str:
-        if self.forced_result:
-            result, self.forced_result = self.forced_result, None
-            return result
-        if door not in session.user.allowed_doors:
-            return "sin_permiso"
-        # Interlock: even with permission, the door does not open while the other airlock door is open.
+    def _decide(self, user: MockUser, door: str) -> tuple[str, str | None]:
+        """Returns (server decision, physical outcome the node will report)."""
+        forced, self.forced_result = self.forced_result, None
+        if forced in DECISIONS and forced != AUTHORIZED:
+            return forced, None
+        if forced is None and door not in user.permissions:
+            return "no permission", None
+        if forced in PHYSICAL_RESULTS:
+            return AUTHORIZED, forced
+        # What Team 2's node would report after checking Team 1's rules.
         other = next(d for d in DOORS if d != door)
-        return "bloqueado_interbloqueo" if self.open_doors[other] else "autorizado"
-
-    def send_request(self, authorization: str | None, body: dict) -> tuple[int, dict]:
-        session = self.session_from_header(authorization)
-        request_id = self._validate_uuid(body.get("request_id"))
-        door = self.resolve_door(body.get("door"))
-        now = self.clock()
-        existing = self.requests.get(request_id)
-        if existing is not None:
-            if existing.token != session.token:
-                raise ApiError(403, "the UUID belongs to another session")
-            return 409, existing.to_json(now)
-        self.apply_forced_failure("access-requests")
+        if self.open_doors[other]:
+            return AUTHORIZED, "interlock blocked"
         if not self.presence[door]:
-            raise ApiError(403, "no presence on the door PIR")
-        starts_at = max(now, self.queue_end)
-        request = MockRequest(
-            request_id=request_id,
-            token=session.token,
-            door=door,
-            accepted_at=now,
-            starts_at=starts_at,
-            ends_at=starts_at + self.operation_duration,
-            result=self._decide_result(session, door),
-        )
-        if starts_at - now <= QUEUE_LIMIT_SECONDS:
-            self.queue_end = request.ends_at
-        self.requests[request_id] = request
-        return 202, request.to_json(now)
+            return AUTHORIZED, "no presence"
+        return AUTHORIZED, "door opened"
 
-    def get_request(self, authorization: str | None, request_id: str) -> dict:
-        session = self.session_from_header(authorization)
-        request_id = self._validate_uuid(request_id)
-        self.apply_forced_failure("access-requests/{id}")
-        request = self.requests.get(request_id)
-        if request is None:
-            raise ApiError(404, "request not found")
-        if request.token != session.token:
-            raise ApiError(403, "the UUID belongs to another session")
-        return request.to_json(self.clock())
+    def request_access(self, body: dict) -> dict:
+        token = _require_string(body, "sessionToken")
+        door = _require_string(body, "door")
+        request_id = _require_string(body, "requestId")
+        if door not in DOORS:
+            raise ApiError(400, "door must be EXTERIOR or INTERIOR.")
+        if not request_id.strip():
+            raise ApiError(400, "requestId is required.")
+        if not token.strip():
+            raise ApiError(400, "sessionToken is required.")
+        user = self._resolve_session(token)
+        if user is None:
+            raise ApiError(401, "Session is missing, unknown, or expired.")
+        self.apply_forced_failure("access")
+        now = self.clock()
+        existing = self.attempts.get(request_id)
+        if existing is not None:
+            # The same request retried by the app: same answer, no second open order.
+            if existing.identifier != user.identifier or existing.door != door:
+                raise ApiError(400, f"requestId {request_id!r} was already used for a different request.")
+            return {"requestId": request_id, "door": door, "result": existing.decision}
+        decision, outcome = self._decide(user, door)
+        attempt = MockAttempt(request_id, user.identifier, door, decision)
+        if decision == AUTHORIZED:
+            attempt.outcome = outcome
+            attempt.ack_at = now + self.operation_duration if self.node_online else None
+        self.attempts[request_id] = attempt
+        # POST returns only the decision; the physical result comes later by status.
+        return {"requestId": request_id, "door": door, "result": decision}
+
+    def get_status(self, request_id: str) -> dict:
+        self.apply_forced_failure("status")
+        attempt = self.attempts.get(request_id)
+        if attempt is None:
+            raise ApiError(404, "requestId desconocido.")
+        return attempt.to_json(self.clock())
 
     # --- Operator control (/_sim) -------------------------------------------------------
 
+    @staticmethod
+    def _door(body: dict) -> str:
+        door = body.get("door")
+        if door not in DOORS:
+            raise ApiError(422, "door must be EXTERIOR or INTERIOR")
+        return door
+
+    @staticmethod
+    def _bool(body: dict, name: str) -> bool:
+        if not isinstance(body.get(name), bool):
+            raise ApiError(422, f"{name} must be true or false")
+        return body[name]
+
     def control(self, path: str, body: dict) -> dict:
         if path == "/_sim/presence":
-            door = self.resolve_door(body.get("door")) if self.mode == "central" or body.get("door") else self.node_door
-            if not isinstance(body.get("present"), bool):
-                raise ApiError(422, "present must be true or false")
-            self.presence[door] = body["present"]
+            door = self._door(body)
+            self.presence[door] = self._bool(body, "present")
         elif path == "/_sim/door":
-            # Any door is accepted here, also in node mode: the interlock depends on
-            # the state of the OTHER door, not on the one the node serves.
-            door = str(body.get("door") or self.node_door or "").strip().lower()
-            if door not in DOORS:
-                raise ApiError(422, "door must be 'exterior' or 'interior'")
-            if not isinstance(body.get("open"), bool):
-                raise ApiError(422, "open must be true or false")
-            self.open_doors[door] = body["open"]
+            door = self._door(body)
+            self.open_doors[door] = self._bool(body, "open")
+        elif path == "/_sim/node":
+            self.node_online = self._bool(body, "online")
         elif path == "/_sim/result":
             result = body.get("result")
-            if result not in RESULTS:
-                raise ApiError(422, f"result must be one of {', '.join(RESULTS)}")
+            if result not in DECISIONS + PHYSICAL_RESULTS or result == AUTHORIZED:
+                allowed = ", ".join(r for r in DECISIONS + PHYSICAL_RESULTS if r != AUTHORIZED)
+                raise ApiError(422, f"result must be one of {allowed}")
             self.forced_result = result
         elif path == "/_sim/failure":
             endpoint = body.get("endpoint")
-            status = body.get("status")
-            if endpoint not in ("sessions", "presence", "access-requests", "access-requests/{id}"):
-                raise ApiError(422, "unknown endpoint")
-            if status not in (429, 503):
-                raise ApiError(422, "status must be 429 or 503")
-            self.failures[endpoint] = ForcedFailure(status, int(body.get("times", 1)), int(body.get("retry_after", 1)))
+            if endpoint not in FAILURE_ENDPOINTS:
+                raise ApiError(422, f"endpoint must be one of {', '.join(FAILURE_ENDPOINTS)}")
+            self.failures[endpoint] = int(body.get("times", 1))
         elif path != "/_sim/state":
             raise ApiError(404, "unknown control route")
         return {
-            "mode": self.mode,
-            "node_door": self.node_door,
             "presence": self.presence,
             "open_doors": self.open_doors,
+            "node_online": self.node_online,
             "forced_result": self.forced_result,
-            "failures": {k: v.__dict__ for k, v in self.failures.items()},
+            "failures": self.failures,
         }
 
 
@@ -341,18 +278,15 @@ def create_handler(state: MockState) -> type[BaseHTTPRequestHandler]:
     """Translates HTTP into calls on ``MockState``."""
 
     class HttpHandler(BaseHTTPRequestHandler):
-        server_version = "Team4MockServer/1.0"
+        server_version = "Team4MockServer/2.0"
 
         def log_message(self, format: str, *args) -> None:  # noqa: A002 (name set by http.server)
             print(f"[{self.log_date_time_string()}] {format % args}")
 
-        def _respond(self, code: int, data: dict | None, headers: dict[str, str] | None = None) -> None:
-            body = b"" if data is None else json.dumps(data, ensure_ascii=False).encode("utf-8")
+        def _respond(self, code: int, data: dict) -> None:
+            body = json.dumps(data, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
-            for name, value in (headers or {}).items():
-                self.send_header(name, value)
-            if data is not None:
-                self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -373,41 +307,30 @@ def create_handler(state: MockState) -> type[BaseHTTPRequestHandler]:
             url = urlparse(self.path)
             path = url.path.rstrip("/") or "/"
             query = parse_qs(url.query)
-            auth = self.headers.get("Authorization")
             try:
                 with state.lock:
-                    if method == "POST" and path == "/sessions":
+                    if method == "POST" and path == "/auth/login":
                         self._respond(200, state.log_in(self._read_json()))
-                    elif method == "DELETE" and path == "/sessions":
-                        state.log_out(auth)
-                        self._respond(204, None)
-                    elif method == "POST" and path == "/sessions/biometric/challenge":
-                        self._respond(200, state.request_biometric_challenge(self._read_json()))
-                    elif method == "POST" and path == "/sessions/biometric":
-                        self._respond(200, state.log_in_biometrically(self._read_json()))
+                    elif method == "POST" and path == "/auth/logout":
+                        self._respond(200, state.log_out(self._read_json()))
                     elif method == "GET" and path == "/presence":
-                        door = query.get("door", [None])[0]
-                        self._respond(200, state.get_presence(auth, door))
-                    elif method == "POST" and path == "/access-requests":
-                        code, data = state.send_request(auth, self._read_json())
-                        self._respond(code, data)
-                    elif method == "GET" and path.startswith("/access-requests/"):
-                        self._respond(200, state.get_request(auth, path.rsplit("/", 1)[1]))
+                        self._respond(200, state.get_presence(query.get("door", [None])[0]))
+                    elif method == "POST" and path == "/access/mobile":
+                        self._respond(200, state.request_access(self._read_json()))
+                    elif method == "GET" and path.startswith("/access/mobile/"):
+                        self._respond(200, state.get_status(unquote(path.rsplit("/", 1)[1])))
                     elif path.startswith("/_sim/") and method in ("GET", "POST"):
                         self._respond(200, state.control(path, self._read_json() if method == "POST" else {}))
                     else:
-                        raise ApiError(404, "route not found")
+                        raise ApiError(404, "Not Found")
             except ApiError as error:
-                self._respond(error.status, {"error": error.message}, error.headers)
+                self._respond(error.status, {"detail": error.detail})
 
         def do_GET(self) -> None:  # noqa: N802 (name set by http.server)
             self._handle("GET")
 
         def do_POST(self) -> None:  # noqa: N802
             self._handle("POST")
-
-        def do_DELETE(self) -> None:  # noqa: N802
-            self._handle("DELETE")
 
     return HttpHandler
 
@@ -417,19 +340,17 @@ def create_server(state: MockState, host: str, port: int) -> ThreadingHTTPServer
 
 
 def main(arguments: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Team 4 mock server (temporary)")
-    parser.add_argument("--mode", choices=("central", "node"), default="central",
-                        help="central = Alternative A; node = Alternative B")
-    parser.add_argument("--door", choices=DOORS, help="door served by the node (only --mode node)")
+    parser = argparse.ArgumentParser(description="Team 4 mock of Team 3's central server (temporary)")
     parser.add_argument("--host", default="127.0.0.1",
                         help="use 0.0.0.0 so the phone can reach it on the local network")
     parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument("--duration", type=float, default=1.5, help="seconds each operation takes")
+    parser.add_argument("--duration", type=float, default=1.5,
+                        help="seconds the simulated node takes to ack the physical result")
     parser.add_argument("--cert", help="TLS certificate (PEM) to serve HTTPS")
     parser.add_argument("--key", help="TLS private key (PEM)")
     args = parser.parse_args(arguments)
 
-    state = MockState(mode=args.mode, node_door=args.door, operation_duration=args.duration)
+    state = MockState(operation_duration=args.duration)
     server = create_server(state, args.host, args.port)
     scheme = "http"
     if args.cert and args.key:
@@ -438,8 +359,7 @@ def main(arguments: list[str] | None = None) -> None:
         context.load_cert_chain(args.cert, args.key)
         server.socket = context.wrap_socket(server.socket, server_side=True)
         scheme = "https"
-    target = f"{args.door} door" if args.mode == "node" else "both doors (?door=)"
-    print(f"Mock server on {scheme}://{args.host}:{args.port}/ — mode {args.mode}, {target}")
+    print(f"Mock of Team 3's server on {scheme}://{args.host}:{args.port}/")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

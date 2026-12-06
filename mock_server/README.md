@@ -1,77 +1,71 @@
 # Mock server (temporary) — Team 4
 
-Used to test the mobile app **without the real Raspberry Pi nodes or central server**. It implements the contract in [`docs/mobile_api_contract.md`](../docs/mobile_api_contract.md), extended to two doors as described in [`docs/integration_proposal.md`](../docs/integration_proposal.md).
+A stand-in for **Team 3's central server** ([Gowrgie/CentralServerInformationManagement](https://github.com/Gowrgie/CentralServerInformationManagement), CSIM-19), so the mobile app can be tested without their MySQL database or the Raspberry Pi nodes. It follows the routes and answers agreed in [`docs/integration_proposal.md`](../docs/integration_proposal.md).
 
-- It lives **outside `app_movil/`**. The app has no embedded simulation or permission logic: door permissions are decided by this server, as the real system will do.
+- It lives **outside `app_movil/`**. The app has no embedded simulation or permission logic: door permissions are decided by this server, as Team 3's server will do.
+- After an `authorized` decision, the mock also plays **the door node (Team 2)**: it "acks" the physical outcome after a short delay, as the real node does through Team 3's command channel.
 - It only uses the Python 3.10+ standard library. Nothing to install.
-- **It is temporary**: it is removed when integrating with Teams 2 and 3. See [Removal at final integration](#removal-at-final-integration).
-- Wire values stay as in the original contract: JSON fields `identificador`, `clave`, `expira` and result codes such as `autorizado`. The integration agreement with Team 3 (#2) decides them.
+- **It is temporary**: it is removed at final integration. See [Removal at final integration](#removal-at-final-integration).
 
 ## How to run it
 
-The mock supports both topologies:
-
 ```bash
-# Alternative A: a single central server; the door travels as ?door= / "door"
-python mock_server/mock_server.py --mode central --port 8000
-
-# Alternative B: one node per door, each on its own port
-python mock_server/mock_server.py --mode node --door exterior --port 8001
-python mock_server/mock_server.py --mode node --door interior --port 8002
+python mock_server/mock_server.py --port 8000
 ```
 
-To reach it from a phone on the same Wi-Fi network, add `--host 0.0.0.0` and use your computer's IP. With `--cert` and `--key` it serves HTTPS instead of HTTP.
+To reach it from a phone on the same Wi-Fi network, add `--host 0.0.0.0` and use your computer's IP. With `--cert` and `--key` it serves HTTPS instead of HTTP (Team 3 uses HTTPS on 8443). `--duration` sets how many seconds the simulated node takes to ack (default 1.5).
 
 ## Test users
 
-They live only on the server; the app never knows them.
+They live only on the server; the app never knows them. Login sends only the identifier: the app checks the user's fingerprint on the phone first.
 
-| ID | Password | Allowed doors | Expected result |
-|---|---|---|---|
-| `1111` | `123123` | exterior | `autorizado` on exterior, `sin_permiso` on interior |
-| `1112` | `112233` | exterior and interior | `autorizado` on both |
-| `1113` | `332211` | exterior and interior | `autorizado` on both |
-| `1121` | `321321` | none | `sin_permiso` |
-| `1131` | `000000` | — (inactive account) | `401` on login |
+| ID | Allowed doors | Expected result |
+|---|---|---|
+| `1111` | EXTERIOR | `door opened` on EXTERIOR, `no permission` on INTERIOR |
+| `1112` | EXTERIOR and INTERIOR | `door opened` on both |
+| `1113` | EXTERIOR and INTERIOR | `door opened` on both |
+| `1121` | none | `no permission` |
+| `1131` | — (inactive account) | `401` on login |
 
-## Endpoints
+## Routes (same as Team 3)
 
-| Endpoint | Responses |
-|---|---|
-| `POST /sessions` | `200`, `401`, `422`, `429`, `503` |
-| `DELETE /sessions` | `204`, `401` |
-| `POST /sessions/biometric/challenge` | `200`, `422` |
-| `POST /sessions/biometric` | Always `503`: verifying ECDSA signatures needs external libraries, so the app must offer login with ID and password |
-| `GET /presence[?door=]` | `200`, `401`, `422`, `429`, `503` |
-| `POST /access-requests` | `202`, `401`, `403`, `409`, `422`, `429`, `503` |
-| `GET /access-requests/{request_id}` | `200`, `401`, `403`, `404`, `422`, `429`, `503` |
+| Route | Answer | Errors |
+|---|---|---|
+| `POST /auth/login` `{identifier}` | `{sessionToken}` (8 h session) | `401` unknown or inactive user, `422`, `503` |
+| `POST /auth/logout` `{sessionToken}` | `{status: "ok"}` | `422` |
+| `GET /presence?door=EXTERIOR\|INTERIOR` | `{door, present}` | `422`, `503` |
+| `POST /access/mobile` `{sessionToken, door, requestId}` | `{requestId, door, result}` with the **decision** | `400` invalid door/requestId or reused requestId, `401` session, `422`, `503` |
+| `GET /access/mobile/{requestId}` | `{requestId, door, result}` | `404` unknown requestId, `503` |
 
-Contract rules it follows: 10-minute session, one operation at a time (`busy` → `pending` → `complete`), `expired` if the request waits more than 10 s in the queue, `409` when the same session repeats a UUID, and `403` if the UUID belongs to another session or there is no presence.
+Errors have FastAPI's shape: `{"detail": "..."}`.
+
+**Results:** the server decides `authorized`, `no permission`, `not recognized` or `system error`. `authorized` is **not final**: once the node acks, the status route returns the physical outcome, `door opened`, `interlock blocked`, `opening failed` or `no presence`. Sending the same `requestId` again returns the same decision without a second open order.
 
 ## Operator control (`/_sim/`)
 
 To demo every C3 and C5 case without hardware:
 
 ```bash
-# Simulate someone standing in front of the interior door PIR (or leaving)
-curl -X POST localhost:8000/_sim/presence -H "Content-Type: application/json" -d '{"door": "interior", "present": false}'
+# Someone stands in front of the INTERIOR door PIR (or leaves)
+curl -X POST localhost:8000/_sim/presence -H "Content-Type: application/json" -d '{"door": "INTERIOR", "present": false}'
 
-# Simulate the interlock (Team 1): with the exterior door open, a user WITH permission
-# on the interior door gets "bloqueado_interbloqueo" (without permission still gets "sin_permiso")
-curl -X POST localhost:8000/_sim/door -H "Content-Type: application/json" -d '{"door": "exterior", "open": true}'
+# Interlock (Team 1): with the EXTERIOR door open, a user WITH permission on INTERIOR
+# gets "interlock blocked" after the ack (without permission still gets "no permission")
+curl -X POST localhost:8000/_sim/door -H "Content-Type: application/json" -d '{"door": "EXTERIOR", "open": true}'
 
-# Force the result of the next request: autorizado | sin_permiso | no_reconocido | error_sistema
-# or a physical node outcome: bloqueado_interbloqueo | sin_presencia | falla_apertura
-curl -X POST localhost:8000/_sim/result -H "Content-Type: application/json" -d '{"result": "no_reconocido"}'
+# The node goes offline: presence becomes false and "authorized" never changes (the app times out)
+curl -X POST localhost:8000/_sim/node -H "Content-Type: application/json" -d '{"online": false}'
 
-# Force failures: endpoint = sessions | presence | access-requests | access-requests/{id}; status = 429 | 503
-curl -X POST localhost:8000/_sim/failure -H "Content-Type: application/json" -d '{"endpoint": "presence", "status": 429, "times": 2, "retry_after": 3}'
+# Force the next result: no permission | not recognized | system error
+# or a physical outcome: door opened | interlock blocked | opening failed | no presence
+curl -X POST localhost:8000/_sim/result -H "Content-Type: application/json" -d '{"result": "opening failed"}'
+
+# Force 503 errors: endpoint = login | presence | access | status
+curl -X POST localhost:8000/_sim/failure -H "Content-Type: application/json" -d '{"endpoint": "access", "times": 2}'
 
 # See the current state of the mock
 curl localhost:8000/_sim/state
 ```
-
-In node mode, `/_sim/presence` does not need `door`. `/_sim/door` accepts either door in both modes, because the interlock depends on the state of the other one.
 
 ## Tests
 
@@ -79,14 +73,14 @@ In node mode, `/_sim/presence` does not need `door`. `/_sim/door` accepts either
 python -m unittest discover -s mock_server -v
 ```
 
-They cover the logic with a controlled clock (expired session, queue, expiration, per-door permissions, forced failures) and the full flow over real HTTP.
+They cover the logic with a controlled clock (8 h session, decision then ack, interlock, offline node, forced results, idempotent `requestId`, `503`) and the full flow over real HTTP.
 
 ## Removal at final integration
 
-When Teams 2 and 3 have their services running on the model's network:
+When Team 3's server and Team 2's nodes run on the model's network:
 
-1. Point the app to the agreed real address (issue #2): the central server (Alternative A) or each door's node (Alternative B).
-2. Repeat the demo against the real services (issue #9).
+1. Point the app to Team 3's server and trust its certificate (#41).
+2. Repeat the demo against the real services (#9).
 3. Delete the `mock_server/` folder in a PR `chore(c4): remove mock server`.
 
 The project PDF requires it: *"Al finalizar se eliminarán las simulaciones utilizadas durante el desarrollo"* (simulations used during development are removed at the end).
