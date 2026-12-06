@@ -1,6 +1,6 @@
 # Mobile App Integration Proposal (Team 4 ↔ Teams 1, 2 and 3)
 
-> **Status:** 🟡 **Proposal, pending agreement.** Nothing here is final until each team confirms it.
+> **Status:** 🟢 **Team 3: agreed** (2026-12-05, CSIM-19). 🟡 Teams 1 and 2: pending.
 > Last updated: 2026-12-05. Agreements are recorded in [section 5](#5-agreements-log) with date and team.
 >
 > **Teams 1, 2 and 3: your part is in [section 3](#3-what-we-need-from-each-team).**
@@ -22,7 +22,7 @@ What we know of the other teams (checked 2026-12-05):
 | :--- | :--- | :--- |
 | 1 — Mock-up and interlock | [ZubScale/equipo1-Maqueta-e-interbloqueo](https://github.com/ZubScale/equipo1-Maqueta-e-interbloqueo) | Interlock, one PIR inside the airlock, interior door requires presence, alarm, sounds. No network API (not needed if it runs inside the node). |
 | 2 — Door nodes | [GustavoNCC/Proyecto-Final-CASE](https://github.com/GustavoNCC/Proyecto-Final-CASE) | Repo still empty. Agreed "API contract v1" with Team 3 (we have not seen the document). |
-| 3 — Central server | [Gowrgie/CentralServerInformationManagement](https://github.com/Gowrgie/CentralServerInformationManagement) | Node API v1 (`/api/v1/access-requests`, `/api/v1/events/sync`, node tokens, TLS 8443) and mobile routes `/auth/login`, `/access/mobile`. |
+| 3 — Central server | [Gowrgie/CentralServerInformationManagement](https://github.com/Gowrgie/CentralServerInformationManagement) Node API v1 (`/api/v1/access-requests`, `/api/v1/events/sync`, node tokens, TLS 8443). Mobile routes `/auth/login`, `/auth/logout`, `GET /presence`, `POST /access/mobile`, `GET /access/mobile/{requestId}`. Node command channel and presence reporting (CSIM-19). |
 
 ---
 
@@ -66,6 +66,8 @@ What the app changes (Team 4, issue #8):
 
 ### Team 3 — Central server
 
+✅ **Answered 2026-12-05 (CSIM-19, merged in their `main`).** 3.1–3.5 are done; 3.6 and 3.7 are still open. See [section 5](#5-agreements-log).
+
 | # | Request | Why |
 | :---: | :--- | :--- |
 | 3.1 | **Notify the door node after a grant**, as in your BPMN ("Return grant and notify the target door node"). Agree with Team 2 how (node endpoint or node polling). Note: your integration guide says the opposite ("the server sends no other instruction to the node"); which one is final? | Without it the door never opens from the app. It is already part of your BPMN. |
@@ -77,6 +79,12 @@ What the app changes (Team 4, issue #8):
 | 3.7 | Confirm which version is current: the integration guide (`.docx`, HTTP on port 8000, `/access/node`) or the repository (TLS on 8443, `/api/v1/...` for nodes). The mobile routes are the same in both. | The app must point to the right host, port and certificate. |
 
 ### Team 2 — Door nodes
+
+Team 3 already has the server side ready. Your node must call these routes (TLS 8443, node token):
+
+- `GET /api/v1/nodes/{nodeId}/commands`: long-poll (up to ~20 s) for a pending open order.
+- `POST /api/v1/nodes/{nodeId}/commands/{commandId}/ack` with `{"outcome": "door opened" | "interlock blocked" | "opening failed" | "no presence"}`.
+- `POST /api/v1/nodes/{nodeId}/presence` with `{"door": "EXTERIOR" | "INTERIOR", "present": true | false}`, at least every 5 s (after 5 s without a report the server answers `false`).
 
 | # | Request | Why |
 | :---: | :--- | :--- |
@@ -100,7 +108,8 @@ What the app changes (Team 4, issue #8):
 
 | Contract v1 (wire) | Produced by | Mock-up (Team 1) | App (`AccessResult`) | Shown to the user |
 | :--- | :--- | :--- | :--- | :--- |
-| `authorized` / `door opened` | server / node | door opens | `AUTHORIZED` | Access granted |
+| `authorized` | server | — | *(not final: keep polling)* | Opening the door… |
+| `door opened` | node | door opens | `AUTHORIZED` | Access granted |
 | `no permission` | server | — | `NO_PERMISSION` | No permission for this door |
 | `not recognized` | server | — | `NOT_RECOGNIZED` | Could not identify you |
 | `system error` | server | — | `SYSTEM_ERROR` | System error, try again |
@@ -108,6 +117,8 @@ What the app changes (Team 4, issue #8):
 | `no presence` | node | `BLOQUEADO_SIN_PRESENCIA` | `NO_PRESENCE` | Nobody detected at the door |
 | `opening failed` | node | — | `OPENING_FAILED` | Door could not open |
 | *(missing)* | node | `BLOQUEADO_ALARMA` | *(pending, see 1.2)* | — |
+
+In `GET /access/mobile/{requestId}`, `authorized` is only the server's decision; the result changes to the physical outcome when the node sends its ack. The app keeps polling until then, or shows a timeout.
 
 App names match the English glossary in [`glossary.md`](./glossary.md) (#20); wire codes do not change.
 
@@ -120,16 +131,20 @@ App names match the English glossary in [`glossary.md`](./glossary.md) (#20); wi
 | 2026-12-05 | Team 3 proposal received (`/auth/login`, `/access/mobile`) | App already accepts its vocabulary and door codes. | Team 4 |
 | 2026-12-05 | Flow | Team 4 adopts Team 3's BPMN flow (app → server → node). | Team 4 |
 | 2026-12-05 | Login | Login sends only `identifier`; the app verifies the user locally (biometrics) first, as Team 3's guide says. No password or PIN requested. | Team 4 |
-| — | Server → node notification | *pending* | Teams 2, 3 |
-| — | Presence source per door | *pending* | Teams 1, 2, 3 |
+| 2026-12-05 | Server → node notification | Long-poll command channel: `GET /api/v1/nodes/{nodeId}/commands` + `.../ack` with the physical outcome. Server side ready; Team 2 must implement the node side. | Team 3 |
+| 2026-12-05 | Request status | `POST /access/mobile {sessionToken, door, requestId}` + `GET /access/mobile/{requestId}` → `{requestId, door, result}`; `authorized` first, then the physical outcome. `404` if unknown. | Team 3 |
+| 2026-12-05 | Presence per door | `GET /presence?door=EXTERIOR` → `{door, present}`, fed by the node (`POST /api/v1/nodes/{nodeId}/presence`), fails closed after 5 s. | Team 3 (Teams 1, 2 pending) |
+| 2026-12-05 | Errors and logout | `401` for missing or expired session on `/access/mobile`; `503` on database failure; `POST /auth/logout {sessionToken}`. Sessions last 8 h. | Team 3 |
 | — | Server IP and certificate | *pending* | Team 3 |
 
 Pending:
 
-- [ ] Server notifies the node (3.1, 2.1)
-- [ ] Request status with physical outcome (3.2, 2.2)
-- [ ] Presence per door (3.3, 2.3, 1.1)
-- [ ] `401` / `503` / logout (3.4, 3.5)
+- [x] Server notifies the node, server side (3.1)
+- [ ] Node implements commands, ack and presence (2.1, 2.2, 2.3)
+- [x] Request status with physical outcome, server side (3.2)
+- [x] Presence per door, server side (3.3)
+- [ ] Presence in front of the exterior door (1.1)
+- [x] `401` / `503` / logout (3.4, 3.5)
 - [ ] Alarm result in the contract (1.2)
 - [ ] Certificate and IP (3.6)
 - [ ] Contract v1 document received (2.5)
