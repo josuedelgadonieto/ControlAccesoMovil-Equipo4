@@ -9,9 +9,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import com.controlacceso.appmovil.R
 import com.controlacceso.appmovil.data.ApiClient
 import com.controlacceso.appmovil.data.BiometricChallengeRequest
 import com.controlacceso.appmovil.data.BiometricSessionRequest
@@ -37,7 +39,7 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<UiText?>(null) }
     val scope = rememberCoroutineScope()
 
     fun start(operation: suspend () -> String?) {
@@ -52,21 +54,21 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
                     onLoggedIn(token)
                 }
             } catch (_: UnknownHostException) {
-                error = "No se encontró raspberrypi.local en la red."
+                error = UiText.of(R.string.error_host_not_found)
             } catch (_: SSLException) {
-                error = "No se pudo verificar la conexión HTTPS con la Raspberry Pi."
+                error = UiText.of(R.string.error_https_verification)
             } catch (_: IOException) {
-                error = "No se pudo conectar con la Raspberry Pi."
+                error = UiText.of(R.string.error_raspberry_unreachable)
             } catch (problem: BiometricError) {
-                error = problem.message
+                error = problem.message?.let(UiText::Plain) ?: UiText.of(R.string.error_phone_biometrics)
             } catch (_: GeneralSecurityException) {
-                error = "No se pudo usar la clave del teléfono. Ingresa con tu contraseña para volver a activar la biometría."
+                error = UiText.of(R.string.error_phone_key)
             } catch (_: ProviderException) {
-                error = "El teléfono no pudo usar la biometría. Puedes ingresar con tu contraseña."
+                error = UiText.of(R.string.error_phone_biometrics)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: IllegalStateException) {
-                error = "No se pudo completar el inicio biométrico. Puedes ingresar con tu contraseña."
+                error = UiText.of(R.string.error_biometric_login_incomplete)
             } finally {
                 loading = false
             }
@@ -77,13 +79,13 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Text("Identificación", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.identification_title), style = MaterialTheme.typography.headlineSmall)
         Spacer(modifier = Modifier.height(16.dp))
 
         OutlinedTextField(
             value = identifier,
             onValueChange = { identifier = it },
-            label = { Text("Identificador") },
+            label = { Text(stringResource(R.string.identification_identifier_label)) },
             modifier = Modifier.fillMaxWidth(),
             enabled = !loading,
             singleLine = true
@@ -94,7 +96,7 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("Clave") },
+            label = { Text(stringResource(R.string.identification_password_label)) },
             modifier = Modifier.fillMaxWidth(),
             enabled = !loading,
             singleLine = true,
@@ -108,16 +110,16 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
                     onCheckedChange = { enableBiometrics = it },
                     enabled = !loading
                 )
-                Text("Activar biometría en este teléfono")
+                Text(stringResource(R.string.identification_enable_biometrics))
             }
         } else {
             Text(
-                "La biometría fuerte no está disponible en este teléfono.",
+                stringResource(R.string.identification_biometrics_unavailable),
                 style = MaterialTheme.typography.bodySmall
             )
         }
 
-        error?.let { message -> Text(message, color = MaterialTheme.colorScheme.error) }
+        error?.let { message -> Text(message.asString(), color = MaterialTheme.colorScheme.error) }
         Spacer(modifier = Modifier.height(16.dp))
 
         Button(
@@ -139,7 +141,7 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
                         if (newKey != null) {
                             val id = session?.biometricCredentialId
                             if (id.isNullOrBlank()) {
-                                error = "El servidor no confirmó el vínculo biométrico. Puedes entrar con tu contraseña."
+                                error = UiText.of(R.string.login_biometric_link_not_confirmed)
                                 enableBiometrics = false
                                 return@start null
                             }
@@ -154,7 +156,7 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
                 }
             }
         ) {
-            Text(if (loading) "Verificando…" else "Ingresar con ID y contraseña")
+            Text(stringResource(if (loading) R.string.identification_verifying else R.string.identification_login_password))
         }
 
         val credential = linkedCredential
@@ -186,16 +188,17 @@ fun IdentificationScreen(onLoggedIn: (String) -> Unit) {
                 enabled = !loading,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Ingresar con biometría")
+                Text(stringResource(R.string.identification_login_biometrics))
             }
         }
     }
 }
 
-private fun loginMessage(code: Int, biometric: Boolean): String = when (code) {
-    401 -> if (biometric) "La credencial biométrica no es válida. Reintenta o usa tu contraseña."
-           else "Identificador o clave incorrectos."
-    429 -> "Demasiados intentos. Espera antes de volver a intentar."
-    503 -> "El servicio de autenticación no está disponible."
-    else -> "No se pudo iniciar sesión."
-}
+private fun loginMessage(code: Int, biometric: Boolean): UiText = UiText.of(
+    when (code) {
+        401 -> if (biometric) R.string.login_invalid_biometric_credential else R.string.login_invalid_credentials
+        429 -> R.string.login_too_many_attempts
+        503 -> R.string.login_auth_unavailable
+        else -> R.string.login_failed
+    }
+)

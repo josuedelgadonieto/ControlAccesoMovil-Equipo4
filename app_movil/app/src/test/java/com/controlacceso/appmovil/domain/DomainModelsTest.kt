@@ -120,6 +120,8 @@ class DomainModelsTest {
         val codes = AccessResult.entries.flatMap { listOf(it.apiCode) + it.alternativeCodes }
             .map { it.lowercase() }
         assertEquals(codes.size, codes.toSet().size)
-        AccessResult.entries.forEach { assertTrue(it.message.isNotBlank()) }
+        val messages = AccessResult.entries.map { it.messageRes }
+        assertTrue(messages.all { it != 0 })
+        assertEquals("each result has its own text", messages.size, messages.toSet().size)
     }
 }

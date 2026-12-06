@@ -1,5 +1,8 @@
 package com.controlacceso.appmovil.domain
 
+import androidx.annotation.StringRes
+import com.controlacceso.appmovil.R
+
 /**
  * PIR sensor state reported by the system for the selected door (C3).
  */
@@ -54,37 +57,21 @@ enum class RequestStatus(val apiCode: String) {
  * [alternativeCodes] accepts the vocabulary Team 3 published in its integration guide
  * (`server/contract.py`), so a contract change only touches the network layer (#8).
  *
- * [message] is the text the user sees; it lives here so every screen shows the same text
- * (it moves to strings.xml in #21).
+ * [messageRes] is the text the user sees (strings.xml, #21); it lives here so every screen shows
+ * the same text for the same result.
  */
 enum class AccessResult(
     val apiCode: String,
-    val message: String,
+    @param:StringRes val messageRes: Int,
     vararg val alternativeCodes: String
 ) {
-    AUTHORIZED("autorizado", "Acceso autorizado. Puedes pasar.", "authorized", "door opened"),
-    NO_PERMISSION("sin_permiso", "No tienes permiso para esta puerta.", "no permission"),
-    NOT_RECOGNIZED("no_reconocido", "El sistema no pudo identificarte.", "not recognized"),
-    SYSTEM_ERROR(
-        "error_sistema",
-        "El sistema no pudo procesar la solicitud. Intenta de nuevo u otro método de acceso.",
-        "system error"
-    ),
-    INTERLOCK_BLOCKED(
-        "bloqueado_interbloqueo",
-        "La otra puerta de la antecámara está abierta. Espera a que se cierre e intenta de nuevo.",
-        "interlock blocked"
-    ),
-    NO_PRESENCE(
-        "sin_presencia",
-        "El sensor ya no detecta a nadie frente a la puerta. Acércate e intenta de nuevo.",
-        "no presence"
-    ),
-    OPENING_FAILED(
-        "falla_apertura",
-        "Tenías permiso, pero la puerta no pudo abrirse. Avisa al responsable del laboratorio.",
-        "opening failed"
-    );
+    AUTHORIZED("autorizado", R.string.result_authorized, "authorized", "door opened"),
+    NO_PERMISSION("sin_permiso", R.string.result_no_permission, "no permission"),
+    NOT_RECOGNIZED("no_reconocido", R.string.result_not_recognized, "not recognized"),
+    SYSTEM_ERROR("error_sistema", R.string.result_system_error, "system error"),
+    INTERLOCK_BLOCKED("bloqueado_interbloqueo", R.string.result_interlock_blocked, "interlock blocked"),
+    NO_PRESENCE("sin_presencia", R.string.result_no_presence, "no presence"),
+    OPENING_FAILED("falla_apertura", R.string.result_opening_failed, "opening failed");
 
     /** true if the user had permission but the door did not open because of a physical condition. */
     val isPhysicalResult: Boolean

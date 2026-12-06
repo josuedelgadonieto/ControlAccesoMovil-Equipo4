@@ -12,11 +12,13 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.controlacceso.appmovil.R
 import com.controlacceso.appmovil.data.AccessRequestCreate
 import com.controlacceso.appmovil.data.ApiClient
 import com.controlacceso.appmovil.ui.IdentificationScreen
 import com.controlacceso.appmovil.ui.RequestScreen
 import com.controlacceso.appmovil.ui.ResultScreen
+import com.controlacceso.appmovil.ui.UiText
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.delay
@@ -60,9 +62,9 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             scope.launch {
                 try {
                     val response = ApiClient.service.logout("Bearer $token")
-                    Log.i("ControlAccesoSesion", "Cierre de sesión HTTP ${response.code()}")
+                    Log.i("ControlAccesoSesion", "Logout HTTP ${response.code()}")
                 } catch (_: IOException) {
-                    Log.w("ControlAccesoSesion", "La Raspberry Pi no confirmó el cierre de sesión")
+                    Log.w("ControlAccesoSesion", "The Raspberry Pi did not confirm the logout")
                 }
             }
         }
@@ -87,7 +89,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             
 
             var presenceDetected by remember(token) { mutableStateOf(false) }
-            var presenceMessage by remember(token) { mutableStateOf<String?>(null) }
+            var presenceMessage by remember(token) { mutableStateOf<UiText?>(null) }
 
             LaunchedEffect(token) {
                 while (true) {
@@ -107,7 +109,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                             }
                             429 -> {
                                 presenceDetected = false
-                                presenceMessage = "Esperando para volver a consultar el PIR."
+                                presenceMessage = UiText.of(R.string.presence_waiting_retry)
                                 val seconds = response.headers()["Retry-After"]
                                     ?.toLongOrNull()
                                     ?.coerceAtLeast(1L) ?: 1L
@@ -115,16 +117,16 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                             }
                             503 -> {
                                 presenceDetected = false
-                                presenceMessage = "El PIR todavía no está disponible."
+                                presenceMessage = UiText.of(R.string.presence_sensor_not_ready)
                             }
                             else -> {
                                 presenceDetected = false
-                                presenceMessage = "No se pudo consultar el PIR."
+                                presenceMessage = UiText.of(R.string.presence_query_failed)
                             }
                         }
                     } catch (_: IOException) {
                         presenceDetected = false
-                        presenceMessage = "No se pudo conectar con la Raspberry Pi."
+                        presenceMessage = UiText.of(R.string.error_raspberry_unreachable)
                     }
 
                     delay(waitMs)
@@ -157,7 +159,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             }
 
             var result by remember(id) { mutableStateOf("pending") }
-            var message by remember(id) { mutableStateOf<String?>(null) }
+            var message by remember(id) { mutableStateOf<UiText?>(null) }
             var isProcessing by remember(id) { mutableStateOf(true) }
             var canCheckStatus by remember(id) { mutableStateOf(false) }
             var revision by remember(id) { mutableStateOf(0) }
@@ -194,32 +196,32 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                             null, 202, 409 -> Unit
                             401 -> {
                                 result = "error_sistema"
-                                message = "La sesión venció. Vuelve a iniciar sesión."
+                                message = UiText.of(R.string.session_expired)
                                 return@LaunchedEffect
                             }
                             403 -> {
                                 result = "error_sistema"
-                                message = "La Raspberry Pi rechazó la solicitud. Comprueba la presencia y tu sesión."
+                                message = UiText.of(R.string.request_rejected)
                                 return@LaunchedEffect
                             }
                             429 -> {
                                 result = "error_sistema"
-                                val seconds = submission?.headers()?.get("Retry-After")
+                                val seconds = submission?.headers()?.get("Retry-After")?.toLongOrNull()
                                 message = if (seconds != null) {
-                                    "Demasiadas solicitudes. Espera $seconds segundos."
+                                    UiText.of(R.string.request_too_many_seconds, seconds)
                                 } else {
-                                    "Demasiadas solicitudes. Espera antes de intentar de nuevo."
+                                    UiText.of(R.string.request_too_many)
                                 }
                                 return@LaunchedEffect
                             }
                             503 -> {
                                 result = "error_sistema"
-                                message = "El controlador no está disponible. Intenta otro método de acceso."
+                                message = UiText.of(R.string.request_controller_unavailable)
                                 return@LaunchedEffect
                             }
                             else -> {
                                 result = "error_sistema"
-                                message = "No se pudo confirmar el envío de la solicitud."
+                                message = UiText.of(R.string.request_submission_unconfirmed)
                                 canCheckStatus = true
                                 return@LaunchedEffect
                             }
@@ -250,19 +252,19 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                                         return@LaunchedEffect
                                     }
                                     "busy" -> {
-                                        message = "El controlador está ocupado. Tu solicitud sigue en cola."
+                                        message = UiText.of(R.string.request_controller_busy)
                                     }
-                                    else -> message = "Procesando…"
+                                    else -> message = UiText.of(R.string.request_processing)
                                 }
                             }
                             401 -> {
                                 result = "error_sistema"
-                                message = "La sesión venció. Vuelve a iniciar sesión."
+                                message = UiText.of(R.string.session_expired)
                                 return@LaunchedEffect
                             }
                             403 -> {
                                 result = "error_sistema"
-                                message = "Esta sesión no puede consultar la solicitud."
+                                message = UiText.of(R.string.request_status_forbidden)
                                 return@LaunchedEffect
                             }
                             429 -> {
@@ -270,11 +272,11 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                                     ?.toLongOrNull()
                                     ?.coerceIn(1L, 60L) ?: 1L
                                 waitMs = seconds * 1_000L
-                                message = "Esperando para volver a consultar el estado."
+                                message = UiText.of(R.string.request_status_waiting_retry)
                             }
                             503 -> {
                                 result = "error_sistema"
-                                message = "El controlador no está disponible. Intenta otro método de acceso."
+                                message = UiText.of(R.string.request_controller_unavailable)
                                 canCheckStatus = true
                                 return@LaunchedEffect
                             }
@@ -289,7 +291,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                     }
 
                     result = "error_sistema"
-                    message = "Aún no se pudo confirmar el resultado. Consulta el estado de la misma solicitud."
+                    message = UiText.of(R.string.request_result_unconfirmed)
                     canCheckStatus = true
                 } finally {
                     isProcessing = false

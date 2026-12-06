@@ -9,6 +9,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.controlacceso.appmovil.R
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
@@ -71,7 +72,7 @@ class DeviceBiometrics(context: Context) {
         suspendCancellableCoroutine { continuation ->
             val password = keyStore.getKey(alias, null) as? PrivateKey
             if (password == null) {
-                continuation.resumeWithException(IllegalStateException("Vuelve a activar la biometría."))
+                continuation.resumeWithException(IllegalStateException("Biometric key not found; enable biometrics again."))
                 return@suspendCancellableCoroutine
             }
             val signature = Signature.getInstance("SHA256withECDSA").apply { initSign(password) }
@@ -96,9 +97,9 @@ class DeviceBiometrics(context: Context) {
             })
             continuation.invokeOnCancellation { executor.execute { prompt.cancelAuthentication() } }
             val info = BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Confirma tu identidad")
+                .setTitle(activity.getString(R.string.biometric_prompt_title))
                 .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-                .setNegativeButtonText("Usar contraseña")
+                .setNegativeButtonText(activity.getString(R.string.biometric_prompt_use_password))
                 .build()
             prompt.authenticate(info, BiometricPrompt.CryptoObject(signature))
         }

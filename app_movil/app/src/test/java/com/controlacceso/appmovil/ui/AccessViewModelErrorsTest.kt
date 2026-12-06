@@ -1,5 +1,6 @@
 package com.controlacceso.appmovil.ui
 
+import com.controlacceso.appmovil.R
 import com.controlacceso.appmovil.domain.PresenceState
 import com.controlacceso.appmovil.domain.RequestStatus
 import com.controlacceso.appmovil.domain.AccessDoor
@@ -31,8 +32,8 @@ import org.junit.Test
 private val STUB_SESSION = MobileSession(token = "token-stub", expiresAtIso = "2026-12-07T12:00:00Z")
 private val ID_STUB: UUID = UUID.fromString("5d0a9c1e-3b2f-4a6d-8e00-000000000005")
 
-private const val SESSION_EXPIRED_MESSAGE = "La sesión venció. Vuelve a iniciar sesión."
-private const val CONTROLLER_MESSAGE = "El controlador no está disponible. Intenta otro método de acceso."
+private val SESSION_EXPIRED_MESSAGE = UiText.of(R.string.session_expired)
+private val CONTROLLER_MESSAGE = UiText.of(R.string.request_controller_unavailable)
 
 /** Test double of [AccessRepository]: each system response is set from the test. */
 private class StubAccessRepository : AccessRepository {
@@ -201,7 +202,7 @@ class AccessViewModelErrorsTest {
 
         val status = vm.uiState.value
         assertTrue(status.presence is PresenceState.Unknown)
-        assertEquals("Puerta no disponible", status.message)
+        assertEquals(UiText.Plain("Puerta no disponible"), status.message)
         assertFalse(status.canRequestAccess)
     }
 
@@ -216,7 +217,7 @@ class AccessViewModelErrorsTest {
             }
         }
         enter()
-        assertEquals("Esperando para volver a consultar el sensor.", vm.uiState.value.message)
+        assertEquals(UiText.of(R.string.presence_waiting_retry), vm.uiState.value.message)
         assertFalse(vm.uiState.value.canRequestAccess)
 
         advance(4_000)
@@ -247,7 +248,7 @@ class AccessViewModelErrorsTest {
         runCurrent()
 
         assertEquals(AccessScreen.IDENTIFICATION, vm.uiState.value.screen)
-        assertEquals("Demasiados intentos. Espera 30 segundos.", vm.uiState.value.message)
+        assertEquals(UiText.of(R.string.login_too_many_attempts_seconds, 30L), vm.uiState.value.message)
         assertFalse(vm.uiState.value.isProcessing)
     }
 
@@ -261,7 +262,7 @@ class AccessViewModelErrorsTest {
         assertFalse(signatureRequested)
         assertFalse(repository.signedChallenge)
         assertEquals(AccessScreen.IDENTIFICATION, vm.uiState.value.screen)
-        assertTrue(vm.uiState.value.message!!.startsWith("No se pudo conectar"))
+        assertEquals(UiText.of(R.string.login_connection_failed), vm.uiState.value.message)
     }
 
     // ---------- Sending the request (C4, C5) ----------
@@ -282,7 +283,7 @@ class AccessViewModelErrorsTest {
 
         val status = vm.uiState.value
         assertEquals(AccessResult.SYSTEM_ERROR, status.finalResult)
-        assertEquals("El sistema no aceptó la solicitud: sin presencia", status.message)
+        assertEquals(UiText.of(R.string.request_not_accepted, "sin presencia"), status.message)
         assertFalse(status.canRetryStatus)
         assertFalse(status.isProcessing)
     }
@@ -294,7 +295,7 @@ class AccessViewModelErrorsTest {
 
         val status = vm.uiState.value
         assertEquals(AccessResult.SYSTEM_ERROR, status.finalResult)
-        assertEquals("Demasiadas solicitudes. Espera 7 segundos.", status.message)
+        assertEquals(UiText.of(R.string.request_too_many_seconds, 7L), status.message)
         assertFalse(status.canRetryStatus)
     }
 
@@ -343,7 +344,7 @@ class AccessViewModelErrorsTest {
 
         val status = vm.uiState.value
         assertEquals(AccessResult.SYSTEM_ERROR, status.finalResult)
-        assertEquals("Esta sesión no puede consultar la solicitud.", status.message)
+        assertEquals(UiText.of(R.string.request_status_forbidden), status.message)
         assertFalse(status.canRetryStatus)
     }
 
@@ -372,7 +373,7 @@ class AccessViewModelErrorsTest {
         val status = vm.uiState.value
         assertTrue(status.isRequestExpired)
         assertNull(status.finalResult)
-        assertEquals("La solicitud expiró sin respuesta. Puedes intentarlo de nuevo.", status.message)
+        assertEquals(UiText.of(R.string.request_expired_retry), status.message)
         assertFalse(status.canRetryStatus)
     }
 

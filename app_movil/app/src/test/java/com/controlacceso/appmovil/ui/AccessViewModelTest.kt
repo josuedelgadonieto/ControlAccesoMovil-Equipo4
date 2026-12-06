@@ -1,5 +1,6 @@
 package com.controlacceso.appmovil.ui
 
+import com.controlacceso.appmovil.R
 import com.controlacceso.appmovil.domain.PresenceState
 import com.controlacceso.appmovil.domain.RequestStatus
 import com.controlacceso.appmovil.domain.AccessDoor
@@ -145,7 +146,7 @@ class AccessViewModelTest {
 
         assertEquals(0, repository.sessionCalls)
         assertEquals(AccessScreen.IDENTIFICATION, vm.uiState.value.screen)
-        assertEquals("Escribe tu identificador y tu clave.", vm.uiState.value.message)
+        assertEquals(UiText.of(R.string.login_missing_fields), vm.uiState.value.message)
     }
 
     @Test
@@ -158,7 +159,7 @@ class AccessViewModelTest {
         assertEquals(AccessScreen.IDENTIFICATION, status.screen)
         assertNull(status.session)
         assertFalse(status.isProcessing)
-        assertEquals("Identificador o clave incorrectos.", status.message)
+        assertEquals(UiText.of(R.string.login_invalid_credentials), status.message)
     }
 
     @Test
@@ -167,7 +168,7 @@ class AccessViewModelTest {
         vm.logIn("1112", "112233")
         runCurrent()
 
-        assertTrue(vm.uiState.value.message!!.startsWith("No se pudo conectar"))
+        assertEquals(UiText.of(R.string.login_connection_failed), vm.uiState.value.message)
     }
 
     @Test
@@ -186,7 +187,7 @@ class AccessViewModelTest {
 
         assertNull(repository.receivedSignature)
         assertEquals(AccessScreen.IDENTIFICATION, vm.uiState.value.screen)
-        assertEquals("Ingreso biométrico cancelado.", vm.uiState.value.message)
+        assertEquals(UiText.of(R.string.login_biometric_cancelled), vm.uiState.value.message)
     }
 
     // ---------- Presence and door ----------
@@ -233,7 +234,7 @@ class AccessViewModelTest {
         val status = vm.uiState.value
         assertEquals(AccessScreen.IDENTIFICATION, status.screen)
         assertNull(status.session)
-        assertEquals("La sesión venció. Vuelve a iniciar sesión.", status.message)
+        assertEquals(UiText.of(R.string.session_expired), status.message)
     }
 
     @Test
@@ -258,7 +259,7 @@ class AccessViewModelTest {
         vm.requestAccess()
         runCurrent()
         assertEquals(AccessScreen.RESULT, vm.uiState.value.screen)
-        assertEquals("El controlador está ocupado. Tu solicitud sigue en cola.", vm.uiState.value.message)
+        assertEquals(UiText.of(R.string.request_controller_busy), vm.uiState.value.message)
 
         advance(1_000)
         val status = vm.uiState.value
@@ -333,7 +334,7 @@ class AccessViewModelTest {
 
         var status = vm.uiState.value
         assertEquals(AccessResult.SYSTEM_ERROR, status.finalResult)
-        assertEquals("El controlador no está disponible. Intenta otro método de acceso.", status.message)
+        assertEquals(UiText.of(R.string.request_controller_unavailable), status.message)
         assertTrue(status.canRetryStatus)
 
         repository.statusResponses.addLast(complete(AccessResult.AUTHORIZED))

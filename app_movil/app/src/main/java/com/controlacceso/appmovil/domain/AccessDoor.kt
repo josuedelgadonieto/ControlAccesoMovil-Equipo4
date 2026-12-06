@@ -1,14 +1,17 @@
 package com.controlacceso.appmovil.domain
 
+import androidx.annotation.StringRes
+import com.controlacceso.appmovil.R
+
 /**
- * Coordinated doors of the lab airlock.
+ * Coordinated doors of the lab airlock. [labelRes] is the door name shown to the user (strings.xml).
  */
 enum class AccessDoor(
     val apiCode: String,
-    val label: String
+    @param:StringRes val labelRes: Int
 ) {
-    EXTERIOR(apiCode = "exterior", label = "Puerta Exterior"),
-    INTERIOR(apiCode = "interior", label = "Puerta Interior");
+    EXTERIOR(apiCode = "exterior", labelRes = R.string.door_exterior),
+    INTERIOR(apiCode = "interior", labelRes = R.string.door_interior);
 
     companion object {
         fun fromCode(code: String?): AccessDoor? =
