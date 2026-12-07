@@ -9,7 +9,7 @@ data class MobileAccessRequest(
 
 /**
  * Answer of `POST /access/mobile` and `GET /access/mobile/{requestId}`.
- * [result] is "authorized" until the node reports "door opened", "interlock blocked",
+ * [result] is "authorized" until the node reports "door opened", "interlock blocked", "alarm active",
  * "opening failed" or "no presence"; or a rejection: "no permission", "not recognized",
  * "system error".
  */

@@ -291,6 +291,20 @@ class AccessViewModelTest {
     }
 
     @Test
+    fun `airlock alarm is shown as a physical result, not as a technical failure`() = vmTest {
+        repository.statusResponses.addLast(complete(AccessResult.ALARM_ACTIVE, AccessDoor.EXTERIOR))
+        enterWithPresence(AccessDoor.EXTERIOR)
+        vm.requestAccess()
+        runCurrent()
+
+        val status = vm.uiState.value
+        assertEquals(AccessResult.ALARM_ACTIVE, status.finalResult)
+        assertTrue(status.finalResult!!.isPhysicalResult)
+        assertFalse(status.isProcessing)
+        assertFalse(status.canRetryStatus)
+    }
+
+    @Test
     fun `node interlock is shown as a physical result, not as missing permission`() = vmTest {
         repository.statusResponses.addLast(
             complete(AccessResult.INTERLOCK_BLOCKED, AccessDoor.INTERIOR)

@@ -61,6 +61,7 @@ Package `com.controlacceso.appmovil` stays (changing the applicationId breaks in
 | `NO_RECONOCIDO` | `NOT_RECOGNIZED` | |
 | `ERROR_SISTEMA` | `SYSTEM_ERROR` | |
 | `BLOQUEADO_INTERBLOQUEO` | `INTERLOCK_BLOCKED` | |
+| `BLOQUEADO_ALARMA` | `ALARM_ACTIVE` | Wire code `"alarm active"` (#46) |
 | `SIN_PRESENCIA` | `NO_PRESENCE` | |
 | `FALLA_APERTURA` | `OPENING_FAILED` | |
 | `codigosAlternos` | `alternativeCodes` | Spanish codes (`autorizado`, ...) stay as alternatives until #24 |

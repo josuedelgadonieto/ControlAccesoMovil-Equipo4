@@ -42,7 +42,7 @@ try {
     Add-Literal $e "PENDING"; Add-Literal $e "COMPLETED"
 
     $e = Add-Element $dom "AccessResult" "Enumeration"; $Els.AccessResult = $e
-    foreach ($l in @("DOOR_OPENED", "NO_PERMISSION", "NOT_RECOGNIZED", "SYSTEM_ERROR", "INTERLOCK_BLOCKED", "NO_PRESENCE", "OPENING_FAILED")) { Add-Literal $e $l }
+    foreach ($l in @("DOOR_OPENED", "NO_PERMISSION", "NOT_RECOGNIZED", "SYSTEM_ERROR", "INTERLOCK_BLOCKED", "ALARM_ACTIVE", "NO_PRESENCE", "OPENING_FAILED")) { Add-Literal $e $l }
     $null = Add-Attr $e "apiCode" "String"; $null = Add-Attr $e "messageRes" "Int"; $null = Add-Attr $e "isPhysicalResult" "Boolean"
     $a = Add-Attr $e "AUTHORIZED_CODE" "String" "Public" $true '"authorized"'; $a.IsConst = $true; $a.Update() | Out-Null
     $null = Add-Op $e "fromCode" "AccessResult?" @("code:String?") -static $true
@@ -208,7 +208,7 @@ try {
     $null = Add-Link $Els.Res $Els.AccessResult "Dependency"
 
     $nRepo = Add-Element $top "" "Note" "" "Object-oriented contract (C6): the ViewModel does not know Retrofit nor Team 3's routes. The app only talks to the central server. JUnit tests use a fake repository."
-    $nRes = Add-Element $top "" "Note" "" "The app never decides permissions. NO_PERMISSION, NOT_RECOGNIZED and SYSTEM_ERROR are decided by the central server (Team 3). ""authorized"" is not final: the request stays PENDING until the door node (Teams 1 and 2) reports DOOR_OPENED, INTERLOCK_BLOCKED, NO_PRESENCE or OPENING_FAILED."
+    $nRes = Add-Element $top "" "Note" "" "The app never decides permissions. NO_PERMISSION, NOT_RECOGNIZED and SYSTEM_ERROR are decided by the central server (Team 3). ""authorized"" is not final: the request stays PENDING until the door node (Teams 1 and 2) reports DOOR_OPENED, INTERLOCK_BLOCKED, ALARM_ACTIVE, NO_PRESENCE or OPENING_FAILED."
     $null = Add-Link $nRepo $Els.AccessRepository "NoteLink"
     $null = Add-Link $nRes $Els.AccessResult "NoteLink"
 

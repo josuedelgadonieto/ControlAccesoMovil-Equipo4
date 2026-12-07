@@ -54,6 +54,7 @@ package "domain" {
     NOT_RECOGNIZED
     SYSTEM_ERROR
     INTERLOCK_BLOCKED
+    ALARM_ACTIVE
     NO_PRESENCE
     OPENING_FAILED
     --
@@ -330,7 +331,7 @@ note bottom of AccessResult
   and SYSTEM_ERROR are decided by the central server (Team 3).
   "authorized" is not final: the request stays PENDING until the
   door node (Teams 1 and 2) reports a physical result: DOOR_OPENED,
-  INTERLOCK_BLOCKED, NO_PRESENCE or OPENING_FAILED.
+  INTERLOCK_BLOCKED, ALARM_ACTIVE, NO_PRESENCE or OPENING_FAILED.
 end note
 
 note bottom of AppNavigation

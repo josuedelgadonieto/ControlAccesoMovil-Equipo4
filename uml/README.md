@@ -53,7 +53,7 @@ Derived from [`docs/uml_use_cases.md`](../docs/uml_use_cases.md) (originally fro
 
 Design decisions captured in the class diagram:
 - `AccessViewModel` depends strictly on the **`AccessRepository` interface**, allowing JUnit unit tests to inject a fake repository and isolating any Team 2 / Team 3 API adjustments inside `data/`.
-- `AccessResult` distinguishes **server authorization decisions** (`NO_PERMISSION`, `NOT_RECOGNIZED`, `SYSTEM_ERROR`) from **door node physical outcomes** (`DOOR_OPENED`, `INTERLOCK_BLOCKED`, `NO_PRESENCE`, `OPENING_FAILED`). The server's `authorized` is not final: the request stays `PENDING` until the node reports. The client never decides either.
+- `AccessResult` distinguishes **server authorization decisions** (`NO_PERMISSION`, `NOT_RECOGNIZED`, `SYSTEM_ERROR`) from **door node physical outcomes** (`DOOR_OPENED`, `INTERLOCK_BLOCKED`, `ALARM_ACTIVE`, `NO_PRESENCE`, `OPENING_FAILED`). The server's `authorized` is not final: the request stays `PENDING` until the node reports. The client never decides either.
 
 ---
 
@@ -63,4 +63,4 @@ Design decisions captured in the class diagram:
 1. User identification: identity check on the phone (fingerprint or screen lock), then `POST /auth/login` with the identifier.
 2. Door selection (`EXTERIOR` or `INTERIOR`) and periodic PIR presence polling (enabling **Request access** only when presence is `Active`).
 3. Idempotent request submission (`POST /access/mobile` with a UUID) and status polling of `GET /access/mobile/{requestId}` while the result is `authorized` (30 s limit, then "check status").
-4. Separate rendering of granted/denied server results, **physical node outcomes** (`INTERLOCK_BLOCKED`, `NO_PRESENCE`, `OPENING_FAILED`), HTTP/network failures (`401`, `429`, `503`), and automatic/manual return to idle (`Log out`).
+4. Separate rendering of granted/denied server results, **physical node outcomes** (`INTERLOCK_BLOCKED`, `ALARM_ACTIVE`, `NO_PRESENCE`, `OPENING_FAILED`), HTTP/network failures (`401`, `429`, `503`), and automatic/manual return to idle (`Log out`).

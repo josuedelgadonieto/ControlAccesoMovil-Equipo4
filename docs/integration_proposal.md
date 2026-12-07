@@ -12,7 +12,7 @@
 The Android app (Kotlin, Jetpack Compose) already supports **two doors** (`EXTERIOR` / `INTERIOR`):
 
 - Log in, pick a door, request access only when presence is detected, show the result and return to idle (logs out).
-- Understands **both** result vocabularies: the server's decision (`authorized`, `no permission`, `not recognized`, `system error`) and the node's physical outcome (`door opened`, `interlock blocked`, `no presence`, `opening failed`).
+- Understands **both** result vocabularies: the server's decision (`authorized`, `no permission`, `not recognized`, `system error`) and the node's physical outcome (`door opened`, `interlock blocked`, `alarm active`, `no presence`, `opening failed`).
 - The app **never** decides permissions and **never** controls motors (project rule).
 - Until the real integration, it is tested against our [mock server](../mock_server/README.md), which also simulates the interlock. The mock is removed at final integration.
 
@@ -89,7 +89,7 @@ What the app changed (Team 4, issue #39):
 Team 3 already has the server side ready. Your node must call these routes (TLS 8443, node token):
 
 - `GET /api/v1/nodes/{nodeId}/commands`: long-poll (up to ~20 s) for a pending open order.
-- `POST /api/v1/nodes/{nodeId}/commands/{commandId}/ack` with `{"outcome": "door opened" | "interlock blocked" | "opening failed" | "no presence"}`.
+- `POST /api/v1/nodes/{nodeId}/commands/{commandId}/ack` with `{"outcome": "door opened" | "interlock blocked" | "alarm active" | "opening failed" | "no presence"}`.
 - `POST /api/v1/nodes/{nodeId}/presence` with `{"door": "EXTERIOR" | "INTERIOR", "present": true | false}`, at least every 5 s (after 5 s without a report the server answers `false`).
 
 | # | Request | Why |
@@ -122,7 +122,7 @@ Team 3 already has the server side ready. Your node must call these routes (TLS 
 | `interlock blocked` | node | `BLOQUEADO_INTERBLOQUEO` | `INTERLOCK_BLOCKED` | The other door is open |
 | `no presence` | node | `BLOQUEADO_SIN_PRESENCIA` | `NO_PRESENCE` | Nobody detected at the door |
 | `opening failed` | node | — | `OPENING_FAILED` | Door could not open |
-| *(missing)* | node | `BLOQUEADO_ALARMA` | *(pending, see 1.2)* | — |
+| `alarm active` | node | `BLOQUEADO_ALARMA` | `ALARM_ACTIVE` | The airlock is in alarm |
 
 In `GET /access/mobile/{requestId}`, `authorized` is only the server's decision; the result changes to the physical outcome when the node sends its ack. The app keeps polling until then, or shows a timeout.
 
@@ -144,6 +144,8 @@ App names match the English glossary in [`glossary.md`](./glossary.md) (#20); wi
 | 2026-12-06 | Node side of commands, ack and presence | Node long-polls `GET /api/v1/nodes/{nodeId}/commands?wait=20`, acks the physical outcome (seen at once in `GET /access/mobile/{requestId}`) and reports presence every 2 s and on change. It checks the PIR again when the order arrives (`no presence` if nobody is there). | Team 2 |
 | 2026-12-06 | One PIR for both doors | There is one PIR inside the airlock, so `EXTERIOR` and `INTERIOR` presence always have the same value. | Team 2 |
 | 2026-12-06 | Alarm | Reported as `interlock blocked` for now (Team 2 proposed a separate value to Team 3). The app text for `interlock blocked` mentions the alarm. | Team 2, Team 4 |
+| 2026-12-06 | Alarm as its own result | `alarm active` is a physical result (Gowrgie/CentralServerInformationManagement#17). The app shows it as `ALARM_ACTIVE`, and the `interlock blocked` text no longer mentions the alarm (#46). | Team 3, Team 4 |
+| 2026-12-06 | Orders without ack | A command the node never acks expires after 30 s and becomes `opening failed` (same PR). It matches the app's 30 s wait. | Team 3 |
 | 2026-12-06 | Node off or busy | The status stays `authorized` while the node handles another attempt, or forever if it is off. Team 2 suggested stopping at ~30 s; the app waits 30 s and then shows "not confirmed" with "check status". | Team 2, Team 4 |
 | 2026-12-06 | Same identifiers | The node verifies identity locally and sends only the identifier, so identifiers must be the same in the Raspberry's local database and in Team 3's. | Team 2 |
 | — | Server IP and certificate | *pending* | Team 3 |
@@ -156,7 +158,7 @@ Pending:
 - [x] Presence per door, server side (3.3)
 - [ ] Presence in front of the exterior door (1.1)
 - [x] `401` / `503` / logout (3.4, 3.5)
-- [ ] Alarm result in the contract (1.2)
+- [x] Alarm result in the contract (1.2): `alarm active` (#46)
 - [ ] Certificate and IP (3.6)
 - [ ] Contract v1 document received (2.5)
 - [ ] Guide vs repository version confirmed (3.7)
@@ -184,4 +186,4 @@ The app recovered from [Gowrgie/ControlAccesoLocal](https://github.com/Gowrgie/C
 python mock_server/mock_server.py --port 8000
 ```
 
-After `authorized` it also plays the door node: it acks the physical outcome (`door opened`, `interlock blocked`, `opening failed`, `no presence`). From `/_sim/` it simulates presence, the interlock, an offline node, forced results and `503` failures. Permissions are decided by the mock, never by the app. It is removed at final integration ([procedure](../mock_server/README.md#removal-at-final-integration)).
+After `authorized` it also plays the door node: it acks the physical outcome (`door opened`, `interlock blocked`, `alarm active`, `opening failed`, `no presence`). From `/_sim/` it simulates presence, the interlock, an offline node, forced results and `503` failures. Permissions are decided by the mock, never by the app. It is removed at final integration ([procedure](../mock_server/README.md#removal-at-final-integration)).

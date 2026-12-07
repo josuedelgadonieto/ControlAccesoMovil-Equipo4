@@ -55,7 +55,7 @@ try {
     $ext = @(@("link", "login"), @("failure", "result"), @("unconfirmed", "result"), @("blocked", "result"))
     foreach ($e in $ext) { $null = Add-Link $uc[$e[0]] $uc[$e[1]] "UseCase" "extend" }
 
-    $n1 = Add-Element $pkg "" "Note" "" "The app does not decide permissions or drive motors. The central server (Team 3) checks the user and the door: no permission, not recognized or system error end there. ""authorized"" is not final: the server orders the door node to open and the node reports the physical result: door opened, interlock blocked (the other door is open or the airlock is in alarm), no presence or opening failed."
+    $n1 = Add-Element $pkg "" "Note" "" "The app does not decide permissions or drive motors. The central server (Team 3) checks the user and the door: no permission, not recognized or system error end there. ""authorized"" is not final: the server orders the door node to open and the node reports the physical result: door opened, interlock blocked (the other door is open), alarm active, no presence or opening failed."
     $n2 = Add-Element $pkg "" "Note" "" "Without presence on the PIR of the selected door, ""Request access"" stays disabled. There is one PIR inside the airlock, so both doors report the same value."
     $n3 = Add-Element $pkg "" "Note" "" "The server trusts the identifier of a user already verified on the phone. Nothing of the check leaves the phone."
     $n4 = Add-Element $pkg "" "Note" "" "The node did not report in 30 s: the user can check the same request again."

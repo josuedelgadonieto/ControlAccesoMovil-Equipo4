@@ -120,6 +120,11 @@ class MockLogicTests(unittest.TestCase):
         self.assertEqual("authorized", self.access(token, request_id=request_id)["result"])
         self.clock.advance(2)
         self.assertEqual("opening failed", self.state.get_status(request_id)["result"])
+        self.state.control("/_sim/result", {"result": "alarm active"})
+        request_id = str(uuid.uuid4())
+        self.access(token, request_id=request_id)
+        self.clock.advance(2)
+        self.assertEqual("alarm active", self.state.get_status(request_id)["result"])
         self.assertApiError(422, self.state.control, "/_sim/result", {"result": "authorized"})
 
     def test_same_request_id_is_idempotent_and_cannot_be_reused(self) -> None:

@@ -61,7 +61,7 @@ ret|Repo|VM|Success(AccessRequest, PENDING)
 msg|VM|Res|"Access authorized. Waiting for the door to open…"
 msg|Server|Node|open order (command long-poll)
 msg|Node|Node|checks interlock and presence; opens or blocks the door
-ret|Node|Server|ack: door opened / interlock blocked / no presence / opening failed
+ret|Node|Server|ack: door opened / interlock blocked / alarm active / no presence / opening failed
 loop|every 1 s until a physical result or 30 s
 msg|VM|Repo|getRequestStatus(requestId, door)
 msg|Repo|Api|getAccessStatus(requestId)
@@ -84,7 +84,7 @@ msg|Res|User|"Door opened. You may enter."
 else|no permission / not recognized
 msg|VM|Res|finalResult = NO_PERMISSION / NOT_RECOGNIZED
 msg|Res|User|shows the server's decision
-else|interlock blocked / no presence / opening failed
+else|interlock blocked / alarm active / no presence / opening failed
 msg|VM|Res|finalResult = physical result (isPhysicalResult)
 msg|Res|User|the user had permission, but the door did not open
 else|system error, 404, 503, IOException or 30 s without the node
