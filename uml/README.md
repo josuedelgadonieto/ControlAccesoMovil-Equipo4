@@ -9,7 +9,25 @@ PlantUML sources (`.puml`) under `uml/`. The same four diagrams live in the Ente
 | `03_sequence_diagram.puml` | C9 | English, with Team 3's flow (app → central server → door node) and physical node outcomes (#22, #39). In EA: `C9 - Sequence` (#3) |
 | `04_activity_diagram.puml` | C9 | English, with Team 3's flow and physical node outcomes (#22, #39). In EA: `C9 - Activity` (#3) |
 
-To preview them in VS Code: install the **PlantUML** extension (`jebbs.plantuml`) and press `Alt+D` on any `.puml` file.
+GitHub shows `.puml` files as plain text. The images below are exported from Enterprise Architect (`ea/png/`, trial watermark included). To preview a `.puml` file in VS Code: install the **PlantUML** extension (`jebbs.plantuml`) and press `Alt+D`.
+
+## Diagrams
+
+### C7: Use cases
+
+![C7 - Use case diagram of the mobile app](./ea/png/01_use_cases.png)
+
+### C8: Classes
+
+![C8 - Class diagram, one package per Kotlin package](./ea/png/02_class_diagram.png)
+
+### C9: Sequence of a full access operation
+
+![C9 - Sequence diagram: app, central server and door node](./ea/png/03_sequence_diagram.png)
+
+### C9: Activity of a full access operation
+
+![C9 - Activity diagram with User, App, Server and Node lanes](./ea/png/04_activity_diagram.png)
 
 ---
 

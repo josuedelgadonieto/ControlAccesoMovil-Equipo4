@@ -53,19 +53,19 @@ ControlAccesoMovil-Equipo4/
 │   ├── integration_proposal.md             # Two-door integration proposal with Teams 1, 2, and 3 (#2)
 │   ├── recovery_traceability.md            # C1 commit provenance and author attribution
 │   ├── glossary.md                         # ES -> EN naming glossary for Epic #25 (#19)
-│   ├── uml_classes.md                      # Prior class UML baseline
-│   ├── uml_sequence_app.md                 # Prior sequence UML baseline
-│   └── uml_use_cases.md                    # Prior use case UML baseline
-├── uml/                                    # PlantUML sources & guide (#6, #22)
-│   └── ea/                                 # Enterprise Architect project, package 04 export (XMI) and build scripts (#3)
-│   ├── README.md                           # UML guide (C7, C8, C9)
-│   ├── 01_casos_de_uso.puml                # Two-door use case diagram (C7)
-│   ├── 02_diagrama_clases.puml             # 1:1 class diagram (C8)
-│   ├── 03_diagrama_secuencia.puml          # Sequence diagram with physical outcomes (C9)
-│   └── 04_diagrama_actividad.puml          # Activity diagram with physical outcomes (C9)
+│   ├── uml_classes.md                      # Historical: prior class UML baseline
+│   ├── uml_sequence_app.md                 # Historical: prior sequence UML baseline
+│   └── uml_use_cases.md                    # Historical: prior use case UML baseline
+├── uml/                                    # Current UML diagrams: see uml/README.md (#6, #22, #48)
+│   ├── README.md                           # UML guide with the four diagram images (C7, C8, C9)
+│   ├── 01_use_cases.puml                   # Two-door use case diagram (C7)
+│   ├── 02_class_diagram.puml               # 1:1 class diagram (C8)
+│   ├── 03_sequence_diagram.puml            # Sequence diagram with physical outcomes (C9)
+│   ├── 04_activity_diagram.puml            # Activity diagram with physical outcomes (C9)
+│   └── ea/                                 # Enterprise Architect project, package 04 export (XMI), PNG images and build scripts (#3)
 ├── mock_server/                            # Temporary external Python mock server (removed in #9)
 ├── diagramas/
-│   └── android_proposed_class_diagram.md   # Reference target OOP diagram
+│   └── android_proposed_class_diagram.md   # Historical: proposed OOP diagram of the original app
 └── .github/
     ├── workflows/build-apk.yml             # CI workflow: Gradle JUnit tests + APK build
     ├── ISSUE_TEMPLATE/
