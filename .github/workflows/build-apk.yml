@@ -16,19 +16,19 @@ jobs:
         working-directory: app_movil
 
     steps:
-      - name: Clonar repositorio
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configurar Java 21 (requerido por Gradle 9.6 / AGP 9)
+      - name: Set up Java 21 (required by Gradle 9.6 / AGP 9)
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Configurar caché de Gradle
+      - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Aceptar licencias de Android SDK preinstalado
+      - name: Accept preinstalled Android SDK licenses
         shell: bash
         run: |
           SDK_MANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -36,16 +36,16 @@ jobs:
             yes | "$SDK_MANAGER" --licenses > /dev/null || true
           fi
 
-      - name: Dar permisos de ejecución a gradlew
+      - name: Grant execute permission to gradlew
         run: chmod +x gradlew
 
-      - name: Ejecutar pruebas unitarias JUnit
+      - name: Run JUnit unit tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
-      - name: Compilar APK Debug nativo
+      - name: Build native Debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
 
-      - name: Publicar artefacto APK descargable
+      - name: Upload downloadable APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ControlAccesoMovil-Equipo4-APK

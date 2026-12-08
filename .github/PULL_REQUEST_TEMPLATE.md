@@ -1,10 +1,10 @@
-## 📋 Resumen del Cambio
-Explica qué implementa o corrige este Pull Request y qué criterio de la rúbrica oficial (`C1`–`C9`) atiende.
+## 📋 Summary of Changes
+Explain what this Pull Request implements or fixes and which official rubric criteria (`C1`–`C9`) it addresses.
 
-**Issue relacionado:** Closes #
+**Related Issue:** Closes #
 
-## 🧪 Lista de Verificación antes de hacer Merge
-- [ ] La compilación y pruebas en GitHub Actions (`./gradlew :app:testDebugUnitTest :app:assembleDebug`) pasan en verde.
-- [ ] No se agregó lógica de permisos, selección de rol por usuario, credenciales demo ni simulaciones dentro de `app_movil/`.
-- [ ] Si se modificaron clases, propiedades o métodos en Kotlin, se mantuvo la correspondencia 1 a 1 con el Diagrama UML de Clases (`C8`).
-- [ ] Revisado por al menos otro integrante de la triada (`@josuedelgadonieto` / `@OMagkral-Luis` / `@ArantzaJQ`).
+## 🧪 Pre-Merge Verification Checklist
+- [ ] GitHub Actions tests and APK build (`./gradlew :app:testDebugUnitTest :app:assembleDebug`) pass green.
+- [ ] No permission logic, role selection, demo credentials, or simulations were added inside `app_movil/`.
+- [ ] If Kotlin classes, properties, or methods changed, 1:1 correspondence with the UML Class Diagram (`C8`) was preserved.
+- [ ] Reviewed by at least one other triad member (`@josuedelgadonieto` / `@OMagkral-Luis` / `@ArantzaJQ`).
