@@ -9,8 +9,11 @@ sees the result reported by the door node. The server decides permissions.
 
 - Android Studio with the Android SDK used by `app/build.gradle.kts`.
 - Minimum runtime SDK is Android 7.0 (API 24).
-- Team 3's central server must be reachable over HTTPS on the same network
-  (`-PAPI_URL_CENTRAL`, default `https://servidor-central.local:8443/`). For
+- Team 3's central server must be reachable over HTTPS on the same network.
+  Its address is typed on the identification screen (**Change** next to
+  *Server*); the first value is `-PAPI_URL_CENTRAL`, default
+  `https://servidor-central.local:8443/`. Its certificate must be signed by
+  the lab CA in `app/src/main/res/raw/lab_ca.pem` (#41). For
   local tests use [`mock_server/`](../mock_server/README.md). Routes are in
   [the integration proposal](../docs/integration_proposal.md).
 

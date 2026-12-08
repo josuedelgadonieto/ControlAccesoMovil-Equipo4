@@ -1,6 +1,7 @@
 package com.controlacceso.appmovil.data
 
-import com.controlacceso.appmovil.BuildConfig
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -17,12 +18,6 @@ object ApiClient {
         level = HttpLoggingInterceptor.Level.BASIC
     }
 
-    private val okHttpClient = OkHttpClient.Builder()
-        .connectTimeout(2, TimeUnit.SECONDS)
-        .readTimeout(2, TimeUnit.SECONDS)
-        .addInterceptor(loggingInterceptor)
-        .build()
-
     /** Checks the scheme and adds the final slash Retrofit needs. */
     fun normalizeUrl(url: String): String {
         val cleaned = url.trim()
@@ -33,14 +28,32 @@ object ApiClient {
         return if (cleaned.endsWith("/")) cleaned else "$cleaned/"
     }
 
-    fun createService(baseUrl: String): ApiService = Retrofit.Builder()
-        .baseUrl(normalizeUrl(baseUrl))
-        .client(okHttpClient)
-        .addConverterFactory(GsonConverterFactory.create())
-        .build()
-        .create(ApiService::class.java)
-
-    fun createRepository(
-        baseUrl: String = BuildConfig.API_URL_CENTRAL
-    ): RemoteAccessRepository = RemoteAccessRepository(createService(baseUrl))
+    /**
+     * Sends every request to the address saved in [settings], so a new server IP works
+     * without building the app again (#41).
+     */
+    fun createRepository(settings: ServerSettings): RemoteAccessRepository {
+        val currentServer = Interceptor { chain ->
+            val server = settings.address.toHttpUrl()
+            val url = chain.request().url.newBuilder()
+                .scheme(server.scheme)
+                .host(server.host)
+                .port(server.port)
+                .build()
+            chain.proceed(chain.request().newBuilder().url(url).build())
+        }
+        val client = OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .addInterceptor(currentServer)
+            .addInterceptor(loggingInterceptor)
+            .build()
+        val service = Retrofit.Builder()
+            .baseUrl(settings.address)
+            .client(client)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(ApiService::class.java)
+        return RemoteAccessRepository(service)
+    }
 }

@@ -5,7 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -14,6 +16,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.controlacceso.appmovil.data.ApiClient
 import com.controlacceso.appmovil.data.DeviceBiometrics
+import com.controlacceso.appmovil.data.ServerSettings
 import com.controlacceso.appmovil.ui.AccessScreen
 import com.controlacceso.appmovil.ui.AccessViewModel
 import com.controlacceso.appmovil.ui.IdentificationScreen
@@ -33,11 +36,13 @@ object Routes {
  */
 @Composable
 fun AppNavigation(navController: NavHostController = rememberNavController()) {
-    val repository = remember { ApiClient.createRepository() }
+    val context = LocalContext.current
+    val settings = remember(context) { ServerSettings(context.applicationContext) }
+    var serverAddress by remember { mutableStateOf(settings.address) }
+    val repository = remember { ApiClient.createRepository(settings) }
     val viewModel: AccessViewModel = viewModel(factory = AccessViewModel.factory(repository))
     val uiState by viewModel.uiState.collectAsState()
 
-    val context = LocalContext.current
     val biometrics = remember(context) { DeviceBiometrics(context.applicationContext) }
     // Links this phone to the identifier once the server confirms the session,
     // so the next log in only needs the fingerprint.
@@ -64,6 +69,10 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 isProcessing = uiState.isProcessing,
                 message = uiState.message,
                 biometrics = biometrics,
+                serverAddress = serverAddress,
+                onChangeServer = { text ->
+                    settings.change(text).also { saved -> if (saved) serverAddress = settings.address }
+                },
                 onLogIn = viewModel::logIn
             )
         }
