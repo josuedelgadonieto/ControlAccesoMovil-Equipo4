@@ -101,7 +101,7 @@ try {
     $e = Add-Element $ui "UiText.Plain" "Class" "data"; $Els.UiPlain = $e; $null = Add-Attr $e "text" "String"
 
     $e = Add-Element $ui "IdentificationScreen" "Class" "Composable"; $Els.Ident = $e
-    foreach ($p in @(@("isProcessing", "Boolean"), @("message", "UiText?"), @("biometrics", "DeviceBiometrics"), @("onLogIn", "(identifier, verifyUser) -> Unit"))) { $null = Add-Attr $e $p[0] $p[1] }
+    foreach ($p in @(@("isProcessing", "Boolean"), @("message", "UiText?"), @("biometrics", "DeviceBiometrics"), @("serverAddress", "String"), @("onChangeServer", "(text) -> Boolean"), @("onLogIn", "(identifier, verifyUser) -> Unit"))) { $null = Add-Attr $e $p[0] $p[1] }
     $e = Add-Element $ui "RequestScreen" "Class" "Composable"; $Els.Req = $e
     foreach ($p in @(@("selectedDoor", "AccessDoor"), @("presence", "PresenceState?"), @("message", "UiText?"), @("canRequestAccess", "Boolean"), @("isProcessing", "Boolean"), @("onSelectDoor", "(AccessDoor) -> Unit"), @("onRequestAccess", "() -> Unit"), @("onReturnToIdle", "() -> Unit"))) { $null = Add-Attr $e $p[0] $p[1] }
     $e = Add-Element $ui "ResultScreen" "Class" "Composable"; $Els.Res = $e
@@ -130,10 +130,15 @@ try {
 
     $e = Add-Element $dat "ApiClient" "Class" "object"; $Els.ApiClient = $e
     $null = Add-Attr $e "loggingInterceptor" "HttpLoggingInterceptor" "Private"
-    $null = Add-Attr $e "okHttpClient" "OkHttpClient" "Private"
     $null = Add-Op $e "normalizeUrl" "String" @("url:String")
-    $null = Add-Op $e "createService" "ApiService" @("baseUrl:String")
-    $null = Add-Op $e "createRepository" "RemoteAccessRepository" @("baseUrl:String = BuildConfig.API_URL_CENTRAL")
+    $null = Add-Op $e "createRepository" "RemoteAccessRepository" @("settings:ServerSettings")
+
+    $e = Add-Element $dat "ServerSettings" "Class"; $Els.Settings = $e
+    $null = Add-Attr $e "prefs" "SharedPreferences" "Private"
+    $null = Add-Attr $e "address" "String"
+    $a = Add-Attr $e "DEFAULT_PORT" "Int" "Public" $true "8443"; $a.IsConst = $true; $a.Update() | Out-Null
+    $null = Add-Op $e "change" "Boolean" @("text:String")
+    $null = Add-Op $e "fromUserInput" "String?" @("text:String") -static $true
 
     $e = Add-Element $dat "DeviceBiometrics" "Class"; $Els.Bio = $e
     $null = Add-Attr $e "prefs" "SharedPreferences" "Private"
@@ -202,6 +207,8 @@ try {
     $null = Add-Link $Els.AppNav $Els.Routes "Dependency"
     $null = Add-Link $Els.AppNav $Els.AccessViewModel "Association" "" "viewModel" "" "1"
     $null = Add-Link $Els.AppNav $Els.ApiClient "Dependency" "" "createRepository()"
+    $null = Add-Link $Els.AppNav $Els.Settings "Dependency"
+    $null = Add-Link $Els.ApiClient $Els.Settings "Dependency" "" "address"
     foreach ($k in @("Ident", "Req", "Res", "Bio")) { $null = Add-Link $Els.AppNav $Els[$k] "Dependency" }
     $null = Add-Link $Els.Ident $Els.Bio "Dependency"
     $null = Add-Link $Els.Req $Els.AccessDoor "Dependency"
@@ -221,7 +228,7 @@ try {
         @("AccessRepository", "NoteRepo", "OperationResult", "OpSuccess", "OpInvalid", "OpRejection", "OpRate", "OpFailure"),
         @("AccessRequest", "AccessDoor", "RequestStatus", "AccessResult", "NoteRes"),
         @("PresenceState", "PresActive", "PresInactive", "PresUnknown"),
-        @("Remote", "ApiService", "ApiClient"),
+        @("Remote", "ApiService", "ApiClient", "Settings"),
         @("LoginRequest", "LoginResponse", "LogoutRequest", "PresenceResponse", "MobileAccessRequest", "MobileAccessResponse", "Bio", "BioError")
     )
     $colEls = @(); foreach ($c in $cols) { $list = @(); foreach ($k in $c) { $list += $Els[$k] }; $colEls += ,$list }
