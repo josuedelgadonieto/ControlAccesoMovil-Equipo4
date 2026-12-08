@@ -15,6 +15,8 @@ python mock_server/mock_server.py --port 8000
 
 To reach it from a phone on the same Wi-Fi network, add `--host 0.0.0.0` and use your computer's IP. With `--cert` and `--key` it serves HTTPS instead of HTTP (Team 3 uses HTTPS on 8443). `--duration` sets how many seconds the simulated node takes to ack (default 1.5).
 
+The app only accepts HTTPS with a certificate signed by the lab CA (#41), so for a phone use `--cert` and `--key` with a certificate made like Team 3's (signed by the lab CA, with your computer's IP), then type that IP in the app.
+
 ## Test users
 
 They live only on the server; the app never knows them. Login sends only the identifier: the app checks the user's fingerprint on the phone first.
@@ -79,7 +81,7 @@ They cover the logic with a controlled clock (8 h session, decision then ack, in
 
 When Team 3's server and Team 2's nodes run on the model's network:
 
-1. Point the app to Team 3's server and trust its certificate (#41).
+1. Type Team 3's server IP in the app (**Change** next to *Server*). The app already trusts the lab CA (#41).
 2. Repeat the demo against the real services (#9).
 3. Delete the `mock_server/` folder in a PR `chore(c4): remove mock server`.
 

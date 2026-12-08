@@ -83,9 +83,11 @@ cd app_movil
 ```
 The debug installer is generated at `app_movil/app/build/outputs/apk/debug/app-debug.apk` and is built automatically on every Pull Request and push to `main` via **GitHub Actions** (artifact `ControlAccesoMovil-Equipo4-APK`).
 
-### Configurable Network Hosts (no hardcoded `127.0.0.1`)
-The app only talks to Team 3's central server. `app_movil/app/build.gradle.kts` reads its URL from one Gradle property:
-- `-PAPI_URL_CENTRAL=https://<server-host>:8443/` *(default `https://servidor-central.local:8443/`)*
+### Server address and certificate (#41)
+The app only talks to Team 3's central server, over HTTPS. Its IP depends on the Wi-Fi network, so it is set on the phone, without building a new APK:
+- On the identification screen, tap **Change** next to *Server* and type the server's IP (for example `192.168.1.50`; the port is `8443` unless another one is typed). The phone keeps it.
+- The first value comes from `-PAPI_URL_CENTRAL=https://<server-host>:8443/` *(default `https://servidor-central.local:8443/`)*.
+- The app trusts the lab CA (`app_movil/app/src/main/res/raw/lab_ca.pem`, the `ca.pem` that Team 2's nodes also trust) for any host, so the server's certificate must be signed by that CA and list the server's IP. HTTP without TLS is not allowed.
 
 ---
 

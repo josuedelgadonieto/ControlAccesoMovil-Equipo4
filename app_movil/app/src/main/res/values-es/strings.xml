@@ -1,4 +1,6 @@
 <resources>
+    <string name="app_name">Control de Acceso</string>
+
     <!-- Permiso de red local (MainActivity) -->
     <string name="local_network_title">Conectar con el sistema de acceso</string>
     <string name="local_network_description">Permite el acceso a la red local para iniciar sesión y solicitar acceso.</string>
@@ -15,6 +17,14 @@
     <string name="identification_biometrics_unavailable">Para ingresar, este teléfono necesita una huella o un bloqueo de pantalla (PIN, patrón o contraseña).</string>
     <string name="identification_verifying">Verificando…</string>
     <string name="identification_login">Verificar identidad e ingresar</string>
+    <string name="server_address_current">Servidor: %1$s</string>
+    <string name="server_address_change">Cambiar</string>
+    <string name="server_address_title">Dirección del servidor</string>
+    <string name="server_address_hint">IP o nombre del servidor central en esta red Wi-Fi. El puerto es 8443 si no escribes otro.</string>
+    <string name="server_address_label">IP o nombre, p. ej. 192.168.1.50</string>
+    <string name="server_address_invalid">Escribe una IP o un nombre, por ejemplo 192.168.1.50 o 192.168.1.50:8443.</string>
+    <string name="server_address_save">Guardar</string>
+    <string name="server_address_cancel">Cancelar</string>
     <string name="biometric_prompt_title">Confirma tu identidad</string>
 
     <!-- Mensajes de inicio de sesión -->

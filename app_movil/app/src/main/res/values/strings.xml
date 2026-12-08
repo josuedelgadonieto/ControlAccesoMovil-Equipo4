@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">AppMovil</string>
+    <string name="app_name">Access Control</string>
 
     <!-- Local network permission (MainActivity) -->
     <string name="local_network_title">Connect to the access system</string>
@@ -17,6 +17,14 @@
     <string name="identification_biometrics_unavailable">To log in, this phone needs a fingerprint or a screen lock (PIN, pattern or password).</string>
     <string name="identification_verifying">Verifying…</string>
     <string name="identification_login">Verify identity and log in</string>
+    <string name="server_address_current">Server: %1$s</string>
+    <string name="server_address_change">Change</string>
+    <string name="server_address_title">Server address</string>
+    <string name="server_address_hint">IP or name of the central server on this Wi-Fi network. The port is 8443 unless you type another one.</string>
+    <string name="server_address_label">IP or name, e.g. 192.168.1.50</string>
+    <string name="server_address_invalid">Type an IP or a name, for example 192.168.1.50 or 192.168.1.50:8443.</string>
+    <string name="server_address_save">Save</string>
+    <string name="server_address_cancel">Cancel</string>
     <string name="biometric_prompt_title">Confirm your identity</string>
 
     <!-- Log in messages -->
