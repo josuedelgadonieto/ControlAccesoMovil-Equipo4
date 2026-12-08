@@ -32,7 +32,7 @@ class DomainModelsTest {
         assertTrue(PresenceState.Active(AccessDoor.EXTERIOR).allowsAccessRequest())
         assertFalse(PresenceState.Inactive(AccessDoor.EXTERIOR).allowsAccessRequest())
         assertFalse(
-            PresenceState.Unknown(AccessDoor.INTERIOR, "Sin conexión").allowsAccessRequest()
+            PresenceState.Unknown(AccessDoor.INTERIOR, "No connection").allowsAccessRequest()
         )
     }
 

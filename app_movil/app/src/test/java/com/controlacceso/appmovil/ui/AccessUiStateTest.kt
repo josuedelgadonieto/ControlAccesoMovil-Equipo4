@@ -43,7 +43,7 @@ class AccessUiStateTest {
     fun `inactive, unknown or unchecked presence blocks the request`() {
         val door = AccessDoor.EXTERIOR
         assertFalse(onRequestScreen(door, PresenceState.Inactive(door)).canRequestAccess)
-        assertFalse(onRequestScreen(door, PresenceState.Unknown(door, "Sin conexión")).canRequestAccess)
+        assertFalse(onRequestScreen(door, PresenceState.Unknown(door, "No connection")).canRequestAccess)
         assertFalse(onRequestScreen(door, presence = null).canRequestAccess)
     }
 

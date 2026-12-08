@@ -223,7 +223,7 @@ class AccessViewModelErrorsTest {
         repository.presence = { OperationResult.InvalidSession("401") }
         enter(AccessDoor.INTERIOR)
         assertBackToIdentification()
-        assertEquals("La puerta elegida se conserva", AccessDoor.INTERIOR, vm.uiState.value.selectedDoor)
+        assertEquals("The selected door is kept", AccessDoor.INTERIOR, vm.uiState.value.selectedDoor)
 
         advance(5_000)
         assertEquals(1, repository.presenceDoors.size)
