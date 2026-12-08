@@ -19,6 +19,8 @@ classDiagram
     }
     class IdentificationScreen {
         <<Composable>>
+        serverAddress
+        onChangeServer(text) Boolean
         onLogIn(identifier, verifyUser)
     }
     class RequestScreen {
@@ -79,7 +81,13 @@ classDiagram
     }
     class ApiClient {
         <<object>>
-        +createRepository(baseUrl) RemoteAccessRepository
+        +normalizeUrl(url) String
+        +createRepository(settings) RemoteAccessRepository
+    }
+    class ServerSettings {
+        +address: String
+        +change(text) Boolean
+        +fromUserInput(text)$ String?
     }
     class DeviceBiometrics {
         +available(context) Boolean
@@ -98,6 +106,8 @@ classDiagram
     AppNavigation --> ResultScreen
     AppNavigation --> AccessViewModel
     AppNavigation ..> ApiClient : createRepository()
+    AppNavigation --> ServerSettings
+    ApiClient ..> ServerSettings : reads the address
     IdentificationScreen ..> DeviceBiometrics
     DeviceBiometrics ..> BiometricError : throws
     AccessViewModel *-- AccessUiState
@@ -109,6 +119,8 @@ classDiagram
 ```
 
 `AccessViewModel` only knows the `AccessRepository` interface, so the JUnit tests use a fake repository and the screens never touch the network.
+
+`ServerSettings` keeps the server address typed on the phone (#41): the server's IP depends on the Wi-Fi network, and every request goes to the current address.
 
 ## 2. Domain model
 
