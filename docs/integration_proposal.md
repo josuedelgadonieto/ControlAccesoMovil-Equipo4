@@ -1,7 +1,7 @@
 # Mobile App Integration Proposal (Team 4 ↔ Teams 1, 2 and 3)
 
-> **Status:** 🟢 **Team 3: agreed** (2026-12-05, CSIM-19). 🟡 Teams 1 and 2: pending.
-> Last updated: 2026-12-05. Agreements are recorded in [section 5](#5-agreements-log) with date and team.
+> **Status:** 🟢 **Aligned across Teams 1, 2, 3, and 4** (Team 3: 2026-12-05 CSIM-19; Teams 1 & 2: 2026-12-06; lab CA & in-app IP: 2026-12-07).
+> Last updated: 2026-12-07. Agreements are recorded in [section 5](#5-agreements-log) with date and team.
 >
 > **Teams 1, 2 and 3: your part is in [section 3](#3-what-we-need-from-each-team).**
 
@@ -16,12 +16,12 @@ The Android app (Kotlin, Jetpack Compose) already supports **two doors** (`EXTER
 - The app **never** decides permissions and **never** controls motors (project rule).
 - Until the real integration, it is tested against our [mock server](../mock_server/README.md), which also simulates the interlock. The mock is removed at final integration.
 
-What we know of the other teams (checked 2026-12-06):
+What we know of the other teams (checked 2026-12-07):
 
 | Team | Repo | What is ready |
 | :--- | :--- | :--- |
-| 1 — Mock-up and interlock | [ZubScale/equipo1-Maqueta-e-interbloqueo](https://github.com/ZubScale/equipo1-Maqueta-e-interbloqueo) | Interlock, one PIR inside the airlock, interior door requires presence, alarm, sounds. No network API (not needed if it runs inside the node). |
-| 2 — Door nodes | [GustavoNCC/Proyecto-Final-CASE](https://github.com/GustavoNCC/Proyecto-Final-CASE) | Node configuration merged (one Raspberry Pi for both doors, Team 1 code unchanged, Team 3 server on 8443 with a node token). Main node code and face recognition in open PRs (#2, #3). Command channel still disabled (`[comandos] habilitado = false`). Their PR #2 also starts a mobile HTTPS API on the node (`[api_local]`), which this flow does not use (see Team 2 below). |
+| 1 — Mock-up and interlock | [ZubScale/equipo1-Maqueta-e-interbloqueo](https://github.com/ZubScale/equipo1-Maqueta-e-interbloqueo) | Interlock, one PIR inside the airlock, interior door requires presence, alarm, sounds. Integrated inside Team 2's door node. |
+| 2 — Door nodes | [GustavoNCC/Proyecto-Final-CASE](https://github.com/GustavoNCC/Proyecto-Final-CASE) | Node package and contract delivered (`Equipo2_Paquete.zip` / `CONTRATO_API.md`): one Raspberry Pi for both doors with Team 1 hardware logic integrated, calling Team 3's TLS 8443 command/ack/presence routes (tested end to end). |
 | 3 — Central server | [Gowrgie/CentralServerInformationManagement](https://github.com/Gowrgie/CentralServerInformationManagement) | Node API v1 (`/api/v1/access-requests`, `/api/v1/events/sync`, node tokens, TLS 8443). Mobile routes `/auth/login`, `/auth/logout`, `GET /presence`, `POST /access/mobile`, `GET /access/mobile/{requestId}`. Node command channel and presence reporting (CSIM-19). |
 
 ---
@@ -68,7 +68,7 @@ What the app changed (Team 4, issue #39):
 
 ### Team 3 — Central server
 
-✅ **Answered 2026-12-05 (CSIM-19, merged in their `main`).** 3.1–3.5 are done; 3.6 and 3.7 are still open. See [section 5](#5-agreements-log).
+✅ **Answered 2026-12-05 (CSIM-19) and completed 2026-12-07 (#51).** 3.1–3.7 are resolved: repository TLS 8443 routes confirmed (3.7), app trusts the shared lab CA (`lab_ca.pem`), and the server IP is entered directly on the phone (3.6). See [section 5](#5-agreements-log).
 
 | # | Request | Why |
 | :---: | :--- | :--- |
@@ -98,9 +98,11 @@ Team 3 already has the server side ready. Your node must call these routes (TLS 
 | 2.2 | Report the **physical outcome** of that request to the server right away (with its `requestId`), not only in the later sync. | The app reads it from the server (3.2). |
 | 2.3 | Report the **PIR presence** of each door to the server (3.3). | Criterion C3. |
 | 2.4 | Translate mock-up outcomes to the contract vocabulary (`BLOQUEADO_INTERBLOQUEO` → `interlock blocked`, etc.). | The app and the server use the contract vocabulary. |
-| 2.5 | Share the contract v1 document agreed with Team 3. | Your repo is empty; we want to stay consistent with it. |
+| 2.5 | Share the contract v1 document agreed with Team 3. | Received 2026-12-06 in `nodo-acceso/docs/CONTRATO_API.md` (§4–5) inside `Equipo2_Paquete.zip`. |
 
 ### Team 1 — Mock-up and interlock
+
+✅ **Resolved 2026-12-06** via Team 2's package (shared airlock PIR feeds `GET /presence`) and Team 3 PR #17 (`alarm active` added to contract). See [section 5](#5-agreements-log).
 
 | # | Question | Why |
 | :---: | :--- | :--- |
@@ -139,7 +141,7 @@ App names match the English glossary in [`glossary.md`](./glossary.md) (#20); wi
 | 2026-12-05 | Login | Login sends only `identifier`; the app verifies the user locally (biometrics) first, as Team 3's guide says. No password or PIN requested. | Team 4 |
 | 2026-12-05 | Server → node notification | Long-poll command channel: `GET /api/v1/nodes/{nodeId}/commands` + `.../ack` with the physical outcome. Server side ready; Team 2 must implement the node side. | Team 3 |
 | 2026-12-05 | Request status | `POST /access/mobile {sessionToken, door, requestId}` + `GET /access/mobile/{requestId}` → `{requestId, door, result}`; `authorized` first, then the physical outcome. `404` if unknown. | Team 3 |
-| 2026-12-05 | Presence per door | `GET /presence?door=EXTERIOR` → `{door, present}`, fed by the node (`POST /api/v1/nodes/{nodeId}/presence`), fails closed after 5 s. | Team 3 (Teams 1, 2 pending) |
+| 2026-12-05 | Presence per door | `GET /presence?door=EXTERIOR` → `{door, present}`, fed by the node (`POST /api/v1/nodes/{nodeId}/presence`), fails closed after 5 s. | Teams 1, 2, 3 |
 | 2026-12-05 | Errors and logout | `401` for missing or expired session on `/access/mobile`; `503` on database failure; `POST /auth/logout {sessionToken}`. Sessions last 8 h. | Team 3 |
 | 2026-12-06 | Node side of commands, ack and presence | Node long-polls `GET /api/v1/nodes/{nodeId}/commands?wait=20`, acks the physical outcome (seen at once in `GET /access/mobile/{requestId}`) and reports presence every 2 s and on change. It checks the PIR again when the order arrives (`no presence` if nobody is there). | Team 2 |
 | 2026-12-06 | One PIR for both doors | There is one PIR inside the airlock, so `EXTERIOR` and `INTERIOR` presence always have the same value. | Team 2 |
@@ -148,20 +150,21 @@ App names match the English glossary in [`glossary.md`](./glossary.md) (#20); wi
 | 2026-12-06 | Orders without ack | A command the node never acks expires after 30 s and becomes `opening failed` (same PR). It matches the app's 30 s wait. | Team 3 |
 | 2026-12-06 | Node off or busy | The status stays `authorized` while the node handles another attempt, or forever if it is off. Team 2 suggested stopping at ~30 s; the app waits 30 s and then shows "not confirmed" with "check status". | Team 2, Team 4 |
 | 2026-12-06 | Same identifiers | The node verifies identity locally and sends only the identifier, so identifiers must be the same in the Raspberry's local database and in Team 3's. | Team 2 |
-| — | Server IP and certificate | *pending* | Team 3 |
+| 2026-12-07 | Server IP and certificate (3.6) | App trusts the shared lab CA (`lab_ca.pem`) for any host; Team 3's demo server IP on port `8443` is entered directly on the phone (`ServerSettings`, #51). | Team 3, Team 4 |
+| 2026-12-07 | Transport and port (3.7) | Confirmed repository contract: HTTPS TLS on port `8443` with Team 3's routes (`/auth/login`, `/presence`, `/access/mobile`). | Team 3, Team 4 |
 
-Pending:
+Checklist:
 
 - [x] Server notifies the node, server side (3.1)
 - [x] Node implements commands, ack and presence (2.1, 2.2, 2.3)
 - [x] Request status with physical outcome, server side (3.2)
 - [x] Presence per door, server side (3.3)
-- [ ] Presence in front of the exterior door (1.1)
+- [x] Presence in front of the exterior door resolved via shared airlock PIR (1.1)
 - [x] `401` / `503` / logout (3.4, 3.5)
 - [x] Alarm result in the contract (1.2): `alarm active` (#46)
-- [ ] Certificate and IP (3.6)
-- [ ] Contract v1 document received (2.5)
-- [ ] Guide vs repository version confirmed (3.7)
+- [x] Shared lab CA certificate bundled (`lab_ca.pem`) and IP configurable on device (3.6, #51)
+- [x] Contract v1 document received (`CONTRATO_API.md`, 2.5)
+- [x] Repository TLS 8443 contract confirmed (3.7)
 
 ---
 
