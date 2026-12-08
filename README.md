@@ -62,6 +62,7 @@ ControlAccesoMovil-Equipo4/
 │   ├── 02_class_diagram.puml               # 1:1 class diagram (C8)
 │   ├── 03_sequence_diagram.puml            # Sequence diagram with physical outcomes (C9)
 │   ├── 04_activity_diagram.puml            # Activity diagram with physical outcomes (C9)
+│   ├── svg/                                # The four diagrams rendered from the .puml files (shown in uml/README.md)
 │   └── ea/                                 # Enterprise Architect project, package 04 export (XMI), PNG images and build scripts (#3)
 ├── mock_server/                            # Temporary external Python mock server (removed in #9)
 ├── diagramas/
