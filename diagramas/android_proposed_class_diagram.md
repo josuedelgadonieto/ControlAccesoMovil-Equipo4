@@ -1,3 +1,5 @@
+> **Historical.** Class diagram proposed for the original single-Raspberry app recovered from `Gowrgie/ControlAccesoLocal` (C1). The current class diagram is in [`uml/README.md`](../uml/README.md).
+
 ```mermaid
 classDiagram
     direction TB

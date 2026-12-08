@@ -9,7 +9,33 @@ PlantUML sources (`.puml`) under `uml/`. The same four diagrams live in the Ente
 | `03_sequence_diagram.puml` | C9 | English, with Team 3's flow (app → central server → door node) and physical node outcomes (#22, #39). In EA: `C9 - Sequence` (#3) |
 | `04_activity_diagram.puml` | C9 | English, with Team 3's flow and physical node outcomes (#22, #39). In EA: `C9 - Activity` (#3) |
 
-To preview them in VS Code: install the **PlantUML** extension (`jebbs.plantuml`) and press `Alt+D` on any `.puml` file.
+GitHub shows `.puml` files as plain text, so each one is also rendered to SVG in `svg/` and shown below. To preview a `.puml` file in VS Code: install the **PlantUML** extension (`jebbs.plantuml`) and press `Alt+D`. To render the SVG files again after changing a `.puml` file:
+
+```sh
+java -jar plantuml.jar -tsvg -o svg uml/*.puml
+```
+
+## Diagrams
+
+### C7: Use cases
+
+![C7 - Use case diagram of the mobile app](./svg/01_use_cases.svg)
+
+### C8: Classes
+
+![C8 - Class diagram, one package per Kotlin package](./svg/02_class_diagram.svg)
+
+### C9: Sequence of a full access operation
+
+![C9 - Sequence diagram: app, central server and door node](./svg/03_sequence_diagram.svg)
+
+### C9: Activity of a full access operation
+
+![C9 - Activity diagram with User, App, Server and Node lanes](./svg/04_activity_diagram.svg)
+
+### The same diagrams in Enterprise Architect
+
+Exported from package `04` of the EA project (the trial edition adds a watermark): [use cases](./ea/png/01_use_cases.png), [classes](./ea/png/02_class_diagram.png), [sequence](./ea/png/03_sequence_diagram.png) and [activity](./ea/png/04_activity_diagram.png). See [`ea/README.md`](./ea/README.md).
 
 ---
 

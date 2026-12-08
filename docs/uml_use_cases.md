@@ -1,4 +1,4 @@
-> **Historical.** This document describes the original single-Raspberry app recovered from `Gowrgie/ControlAccesoLocal` (C1). The app no longer uses these routes: it follows Team 3's central server since #39. See [`integration_proposal.md`](./integration_proposal.md).
+> **Historical.** This document describes the original single-Raspberry app recovered from `Gowrgie/ControlAccesoLocal` (C1). The app no longer uses these routes: it follows Team 3's central server since #39. See [`integration_proposal.md`](./integration_proposal.md). The current diagrams are in [`uml/README.md`](../uml/README.md).
 
 ```mermaid
 flowchart LR
