@@ -18,9 +18,9 @@ Subsystem owned by **Triad Team 4 (Mobile application and UML modeling)** for th
 | **C4** | Application communicates properly with the system and receives grant or denial | **5** | 🔄 `RemoteAccessRepository` speaks Team 3's API (`/auth/login`, `/presence`, `/access/mobile`, `GET /access/mobile/{requestId}`, `/auth/logout`) (`#39`); mock follows the same API (`#40`); TLS certificate in `#41`; end-to-end demo without `mock_server/` in `#9` |
 | **C5** | Application displays results and error conditions properly and returns to idle state | **5** | 🔄 `AccessResult` with server decisions and physical node outcomes (`DOOR_OPENED`, `INTERLOCK_BLOCKED`, `ALARM_ACTIVE`, `NO_PRESENCE`, `OPENING_FAILED`); `authorized` waits for the node, 30 s timeout with "check status" (`#39`, `#46`); JUnit suite (`#5`) and idle reset bound to `ResultScreen` (`#4`) |
 | **C6** | Implementation maintains an object-oriented organization | **5** | ✅ Pure `domain/` OOP layer (`#7`), `AccessViewModel` (`#1`), `RemoteAccessRepository` (`#8`, `#39`), and English naming refactor (`#19`, `#20`) merged |
-| **C7** | UML Use Case diagram matches the final application | **5** | 🔄 `uml/01_use_cases.puml` (`#22`, `#39`) and Enterprise Architect package `04` (`uml/ea/`, `#3`); merge into the shared EA project pending |
-| **C8** | UML Class diagram matches the actually implemented classes | **5** | 🔄 `uml/02_class_diagram.puml` and EA package `04` match the Kotlin classes 1:1 (`#22`, `#39`, `#3`); merge into the shared EA project pending |
-| **C9** | UML Sequence and Activity diagrams of a full access operation | **5** | 🔄 Sequence and activity in PlantUML and EA package `04` follow Team 3's routes and the node's physical outcomes (`#16`, `#29`, `#39`, `#3`); merge into the shared EA project pending |
+| **C7** | UML Use Case diagram matches the final application | **5** | 🔄 [`uml/01_use_cases.md`](./uml/01_use_cases.md) (`#22`, `#39`) and Enterprise Architect package `04` (`uml/ea/`, `#3`); merge into the shared EA project pending |
+| **C8** | UML Class diagram matches the actually implemented classes | **5** | 🔄 [`uml/02_class_diagram.md`](./uml/02_class_diagram.md) and EA package `04` match the Kotlin classes 1:1 (`#22`, `#39`, `#3`); merge into the shared EA project pending |
+| **C9** | UML Sequence and Activity diagrams of a full access operation | **5** | 🔄 [Sequence](./uml/03_sequence_diagram.md) and [activity](./uml/04_activity_diagram.md) diagrams and EA package `04` follow Team 3's routes and the node's physical outcomes (`#16`, `#29`, `#39`, `#3`); merge into the shared EA project pending |
 | | **Total Triad Team 4 Checklist** | **45** | *(+ 15% General Integration + 20% Unified 8-page report + 20% Presentation & oral defense)* |
 
 ---
@@ -56,13 +56,12 @@ ControlAccesoMovil-Equipo4/
 │   ├── uml_classes.md                      # Historical: prior class UML baseline
 │   ├── uml_sequence_app.md                 # Historical: prior sequence UML baseline
 │   └── uml_use_cases.md                    # Historical: prior use case UML baseline
-├── uml/                                    # Current UML diagrams: see uml/README.md (#6, #22, #48)
-│   ├── README.md                           # UML guide with the four diagram images (C7, C8, C9)
-│   ├── 01_use_cases.puml                   # Two-door use case diagram (C7)
-│   ├── 02_class_diagram.puml               # 1:1 class diagram (C8)
-│   ├── 03_sequence_diagram.puml            # Sequence diagram with physical outcomes (C9)
-│   ├── 04_activity_diagram.puml            # Activity diagram with physical outcomes (C9)
-│   ├── svg/                                # The four diagrams rendered from the .puml files (shown in uml/README.md)
+├── uml/                                    # Current UML diagrams (#6, #22, #48)
+│   ├── README.md                           # UML guide (C7, C8, C9)
+│   ├── 01_use_cases.md                     # Use case diagram, Mermaid (C7)
+│   ├── 02_class_diagram.md                 # Class diagram, Mermaid (C8)
+│   ├── 03_sequence_diagram.md              # Sequence diagram, Mermaid (C9)
+│   ├── 04_activity_diagram.md              # Activity diagram, Mermaid (C9)
 │   └── ea/                                 # Enterprise Architect project, package 04 export (XMI), PNG images and build scripts (#3)
 ├── mock_server/                            # Temporary external Python mock server (removed in #9)
 ├── diagramas/
