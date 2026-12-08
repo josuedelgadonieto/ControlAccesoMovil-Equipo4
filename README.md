@@ -25,6 +25,35 @@ Subsystem owned by **Triad Team 4 (Mobile application and UML modeling)** for th
 
 ---
 
+## ✅ Requirements
+
+### Functional requirements
+
+| ID | Requirement | Where |
+| :---: | :--- | :--- |
+| **FR1** | The user identifies with an identifier, confirmed by the phone's biometrics (fingerprint, face or screen lock). | `IdentificationScreen`, `DeviceBiometrics` |
+| **FR2** | The user chooses the door: exterior or interior. | `RequestScreen`, `AccessDoor` |
+| **FR3** | The access request is enabled only while the PIR sensor of that door detects presence. | `AccessViewModel` (presence every 1 s) |
+| **FR4** | The app sends the access request to Team 3's central server. | `RemoteAccessRepository` |
+| **FR5** | The app waits for the result and shows it: door opened, no permission, not recognized, interlock blocked, alarm active, no presence, opening failed or system error. | `ResultScreen`, `AccessResult` |
+| **FR6** | The app shows communication errors in a controlled way and lets the user check the status of the same request again. | `ResultScreen`, `OperationResult` |
+| **FR7** | After each operation the app returns to a stable initial state. | `AccessViewModel.returnToIdle()` |
+| **FR8** | The user can change the central server address on the phone without a new APK. | `ServerSettings` |
+
+### Non-functional requirements
+
+| ID | Requirement |
+| :---: | :--- |
+| **NFR1** | **Security:** HTTPS only (cleartext is blocked); the app trusts only the lab certificate authorities; it stores no users or passwords. |
+| **NFR2** | **Single authority:** the app never decides permissions and never controls the door motors; Team 3's server decides and Team 2's node opens the door. |
+| **NFR3** | **Response time:** presence is checked every 1 s, each connection times out after 5 s, and the app waits at most 30 s for a result. |
+| **NFR4** | **Maintainability:** object-oriented code in three layers (`ui`, `domain`, `data`) with the MVVM pattern. |
+| **NFR5** | **Quality:** JUnit tests and a CI pipeline that runs the tests and builds the APK on every pull request. |
+| **NFR6** | **Platform:** native Android app written in Kotlin with Jetpack Compose. |
+| **NFR7** | **Language:** user interface in English and Spanish. |
+
+---
+
 ## 🏛️ Architecture Principles (Project Rules)
 
 1. **No permission logic or embedded simulations inside the mobile app:** The app never decides permissions, never lets users select their own role, and never embeds user catalogs, demo credentials, `127.0.0.1` fallbacks, or simulation modes. User roles and per-door permissions are always resolved by the central server / database.
