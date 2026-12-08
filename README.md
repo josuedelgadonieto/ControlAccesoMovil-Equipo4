@@ -87,7 +87,7 @@ The debug installer is generated at `app_movil/app/build/outputs/apk/debug/app-d
 The app only talks to Team 3's central server, over HTTPS. Its IP depends on the Wi-Fi network, so it is set on the phone, without building a new APK:
 - On the identification screen, tap **Change** next to *Server* and type the server's IP (for example `192.168.1.50`; the port is `8443` unless another one is typed). The phone keeps it.
 - The first value comes from `-PAPI_URL_CENTRAL=https://<server-host>:8443/` *(default `https://servidor-central.local:8443/`)*.
-- The app trusts the lab CA (`app_movil/app/src/main/res/raw/lab_ca.pem`, the `ca.pem` that Team 2's nodes also trust) for any host, so the server's certificate must be signed by that CA and list the server's IP. HTTP without TLS is not allowed.
+- The app trusts the two lab CAs for any host: `res/raw/lab_ca.pem` (Team 3's certificates) and `res/raw/node_ca.pem` (made by Team 2's `despliegue/generar_certificados.sh`, used by `despliegue/arrancar_todo.sh`). The server's certificate must be signed by one of them and list the server's IP. HTTP without TLS is not allowed.
 
 ---
 

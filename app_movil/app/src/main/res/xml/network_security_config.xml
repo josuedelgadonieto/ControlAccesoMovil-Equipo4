@@ -2,15 +2,18 @@
 <network-security-config>
     <!--
         The app only talks to Team 3's central server (HTTPS on 8443, #41).
-        Its certificate is signed by the lab CA (res/raw/lab_ca.pem, "Lab Access Control CA"),
-        the same CA that Team 2's door nodes trust (certs/ca.pem). The app trusts that CA for any
-        host because the server's IP depends on the Wi-Fi network and is typed in the app.
-        Only the CA's certificate is in the APK; its private key never leaves the server.
-        No cleartext HTTP is allowed.
+        Its certificate is signed by one of the two lab CAs:
+          - res/raw/lab_ca.pem  ("Lab Access Control CA", Team 3's server certificates)
+          - res/raw/node_ca.pem ("Laboratorio Control de Acceso CA", made by Team 2's
+            despliegue/generar_certificados.sh and used by despliegue/arrancar_todo.sh)
+        The app trusts them for any host because the server's IP depends on the Wi-Fi
+        network and is typed in the app. Only the CA certificates are in the APK; their
+        private keys never leave the server. No cleartext HTTP is allowed.
     -->
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="@raw/lab_ca"/>
+            <certificates src="@raw/node_ca"/>
         </trust-anchors>
     </base-config>
 </network-security-config>

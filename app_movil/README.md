@@ -13,7 +13,7 @@ sees the result reported by the door node. The server decides permissions.
   Its address is typed on the identification screen (**Change** next to
   *Server*); the first value is `-PAPI_URL_CENTRAL`, default
   `https://servidor-central.local:8443/`. Its certificate must be signed by
-  the lab CA in `app/src/main/res/raw/lab_ca.pem` (#41). For
+  one of the lab CAs in `app/src/main/res/raw/` (`lab_ca.pem` or `node_ca.pem`, #41). For
   local tests use [`mock_server/`](../mock_server/README.md). Routes are in
   [the integration proposal](../docs/integration_proposal.md).
 
