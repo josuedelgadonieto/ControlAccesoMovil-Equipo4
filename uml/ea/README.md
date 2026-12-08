@@ -24,7 +24,7 @@ Package names follow the course document, so they stay in Spanish; everything in
 | `png/` | The four diagrams exported from EA. The trial edition adds an "Unregistered Trial Version" watermark. |
 | `scripts/` | PowerShell scripts that build package `04` through EA's automation interface. |
 
-The diagrams have the same content as the PlantUML sources in [`../`](../README.md). The lifelines of the sequence diagram are instances of the classes in `C8 - Classes`, and its user is the actor of `C7 - Use cases`, so EA keeps them linked.
+The diagrams have the same content as the Mermaid diagrams in [`../`](../README.md). The lifelines of the sequence diagram are instances of the classes in `C8 - Classes`, and its user is the actor of `C7 - Use cases`, so EA keeps them linked.
 
 ## Import package 04 into the shared project
 
@@ -37,7 +37,7 @@ The diagrams have the same content as the PlantUML sources in [`../`](../README.
 
 The rubric asks for diagrams that match the implemented app, so rebuild when the code changes:
 
-1. Update the model in `scripts/build_0*.ps1` (and the `.puml` files).
+1. Update the model in `scripts/build_0*.ps1` (and the Mermaid diagrams in `uml/`).
 2. Close Enterprise Architect and run:
 
    ```powershell
