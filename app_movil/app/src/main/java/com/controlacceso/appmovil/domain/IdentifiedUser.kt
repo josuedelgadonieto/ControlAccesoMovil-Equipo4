@@ -9,7 +9,7 @@ data class IdentifiedUser(
 ) {
     init {
         require(identifier.isNotBlank()) {
-            "El identificador del usuario no puede estar vacío."
+            "The user identifier cannot be empty."
         }
     }
 }
